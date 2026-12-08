@@ -265,26 +265,9 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
         }
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Best effort")]
     public void Dispose()
     {
-        foreach (var semaphore in Values)
-        {
-            try
-            {
-                semaphore?.Dispose();
-            }
-            catch { } // do nothing
-        }
-
         Clear();
-        if (PoolingEnabled)
-        {
-            try
-            {
-                _pool!.Dispose();
-            }
-            catch { } // do nothing
-        }
+        _pool?.Dispose();
     }
 }

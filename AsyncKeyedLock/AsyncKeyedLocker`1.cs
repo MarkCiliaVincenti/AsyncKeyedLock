@@ -16,7 +16,7 @@ namespace AsyncKeyedLock;
 public sealed class AsyncKeyedLocker<TKey> : IDisposable
     where TKey : notnull
 {
-    private bool _disposed;
+    private int _disposed;
 
 #pragma warning disable SA1401 // Fields should be private
     internal readonly AsyncKeyedLockDictionary<TKey> _dictionary;
@@ -2103,29 +2103,20 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     /// <summary>
     /// Disposes the AsyncKeyedLocker.
     /// </summary>
+    /// <remarks>Stop new acquisitions and finish all pending waits and releases before disposing.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void Dispose()
-    {
-        Dispose(true);
-        GC.SuppressFinalize(this);
-    }
+    public void Dispose() => Dispose(true);
 
     /// <summary>
     /// Disposes the AsyncKeyedLocker.
     /// </summary>
-    /// <param name="disposing">True if called from Dispose; false if called from finalizer.</param>
+    /// <param name="disposing">True to dispose managed resources, or false to skip cleanup.</param>
+    /// <remarks>Stop new acquisitions and finish all pending waits and releases before disposing.</remarks>
     public void Dispose(bool disposing)
     {
-        if (_disposed)
-        {
-            return;
-        }
-
-        if (disposing)
+        if (disposing && Interlocked.Exchange(ref _disposed, 1) == 0)
         {
             _dictionary.Dispose();
         }
-
-        _disposed = true;
     }
 }

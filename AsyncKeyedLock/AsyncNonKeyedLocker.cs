@@ -19,6 +19,8 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     internal SemaphoreSlim _semaphoreSlim = new(maxCount, maxCount);
 #pragma warning restore SA1401 // Fields should be private
 
+    private int _disposed;
+
     /// <summary>
     /// Gets the maximum number of requests for the semaphore that can be granted concurrently. Defaults to 1.
     /// </summary>
@@ -893,6 +895,13 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// <summary>
     /// Disposes the AsyncNonKeyedLocker.
     /// </summary>
+    /// <remarks>Stop new acquisitions and finish all pending waits and releases before disposing.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void Dispose() => _semaphoreSlim.Dispose();
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
+        {
+            _semaphoreSlim.Dispose();
+        }
+    }
 }

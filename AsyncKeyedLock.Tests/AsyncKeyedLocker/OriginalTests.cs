@@ -664,32 +664,49 @@ public class OriginalTests
     }
 
     [Fact]
-    public void TestDisposeDoesNotThrow()
+    public void DisposeDoesNotReleaseActiveLock()
     {
-        Action action = () =>
+        using var locker = new AsyncKeyedLocker<string>(options =>
         {
-            var asyncKeyedLocker = new AsyncKeyedLocker<string>(o =>
-            {
-                o.PoolSize = 20;
-                o.PoolInitialFill = 1;
-            });
-            asyncKeyedLocker.Lock("test");
-            asyncKeyedLocker.Dispose();
-        };
-        action.Should().NotThrow();
+            options.PoolSize = 1;
+            options.PoolInitialFill = 1;
+        });
+        var releaser = (AsyncKeyedLockReleaser<string>)locker.Lock("active");
+        using var semaphore = releaser.SemaphoreSlim;
+
+        locker.Dispose();
+
+        Assert.Equal(0, semaphore.CurrentCount);
+        Assert.Empty(locker.Index);
     }
 
     [Fact]
-    public void DisposeFalseLeavesActiveLockAvailableForRelease()
+    public async Task DisposeFalseAllowsReleaseAndLaterPoolCleanup()
     {
-        using var locker = new AsyncKeyedLocker<string>(options => options.PoolSize = 0);
-        using (var releaser = locker.Lock("active"))
+        using var locker = new AsyncKeyedLocker<string>(options => options.PoolSize = 1);
+        using var cancellation = new CancellationTokenSource();
+        var releaser = (AsyncKeyedLockReleaser<string>)await locker.LockAsync("active");
+        using var waitHandle = releaser.SemaphoreSlim.AvailableWaitHandle;
+        var handle = waitHandle.SafeWaitHandle;
+        using (releaser)
         {
+            var pending = locker.LockAsync("active", cancellation.Token).AsTask();
+            Assert.False(pending.IsCompleted);
+
             locker.Dispose(false);
             Assert.Same(releaser, locker.Index["active"]);
+            Assert.False(handle.IsClosed);
+
+            await cancellation.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
         }
 
         Assert.Empty(locker.Index);
+        Assert.False(handle.IsClosed);
+
+        await Task.WhenAll(Enumerable.Range(0, 16).Select(_ => Task.Run(locker.Dispose)));
+
+        Assert.True(handle.IsClosed);
     }
 
     [Fact]

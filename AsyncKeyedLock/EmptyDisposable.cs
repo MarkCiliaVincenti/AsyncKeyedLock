@@ -11,10 +11,9 @@ namespace AsyncKeyedLock;
 public sealed class EmptyDisposable : IDisposable
 {
     /// <summary>
-    /// Dispose but in reality do nothing.
+    /// Performs no action.
     /// </summary>
     public void Dispose()
     {
-        GC.SuppressFinalize(this);
     }
 }

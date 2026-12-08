@@ -50,6 +50,11 @@ internal sealed class AsyncKeyedLockPool<TKey> : IDisposable
 
     public void Dispose()
     {
+        foreach (var releaser in _objects)
+        {
+            releaser.SemaphoreSlim.Dispose();
+        }
+
         _objects.Clear();
     }
 

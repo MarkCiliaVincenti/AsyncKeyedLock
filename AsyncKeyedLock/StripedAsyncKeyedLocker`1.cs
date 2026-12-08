@@ -27,6 +27,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     private readonly IEqualityComparer<TKey> _comparer;
     private readonly int _numberOfStripes;
     private static readonly EmptyDisposable _emptyDisposable = new();
+    private int _disposed;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="StripedAsyncKeyedLocker{TKey}" /> class.
@@ -1616,16 +1617,17 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <summary>
     /// Disposes the StripedAsyncKeyedLocker.
     /// </summary>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Best effort")]
+    /// <remarks>Stop new acquisitions and finish all pending waits and releases before disposing.</remarks>
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
         foreach (var releaser in _releasers)
         {
-            try
-            {
-                releaser.SemaphoreSlim.Dispose();
-            }
-            catch { } // do nothing
+            releaser.SemaphoreSlim.Dispose();
         }
     }
 }
