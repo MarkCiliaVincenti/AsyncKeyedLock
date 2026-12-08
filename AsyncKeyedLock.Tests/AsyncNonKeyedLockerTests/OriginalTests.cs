@@ -18,6 +18,19 @@ public class OriginalTests
     }
 
     [Fact]
+    public void DoubleDispose_ShouldNotThrow()
+    {
+        Action action = () =>
+        {
+            var locker = new AsyncNonKeyedLocker();
+            locker.Dispose();
+            locker.Dispose();
+        };
+
+        action.Should().NotThrow();
+    }
+
+    [Fact]
     public void TestRecursion()
     {
         using var asyncNonKeyedLocker = new AsyncNonKeyedLocker();
