@@ -1,3 +1,6 @@
+// Copyright (c) All contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
 using FluentAssertions;
 using Xunit;
 
@@ -10,7 +13,7 @@ public class OriginalTests
     [Fact]
     public void NullReleaser()
     {
-        AsyncNonKeyedLockReleaser releaser = new();
+        AsyncNonKeyedLockReleaser releaser = default;
         releaser.Dispose();
     }
 
@@ -24,7 +27,10 @@ public class OriginalTests
             using (asyncNonKeyedLocker.ConditionalLock(isFirst))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * Factorial(number - 1, false);
             }
         }
@@ -42,7 +48,10 @@ public class OriginalTests
             using (await asyncNonKeyedLocker.ConditionalLockAsync(isFirst))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * await Factorial(number - 1, false);
             }
         }
@@ -60,7 +69,10 @@ public class OriginalTests
             using (asyncNonKeyedLocker.ConditionalLock(isFirst, new CancellationToken(false)))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * Factorial(number - 1, false);
             }
         }
@@ -78,7 +90,10 @@ public class OriginalTests
             using (await asyncNonKeyedLocker.ConditionalLockAsync(isFirst, new CancellationToken(false)))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * await Factorial(number - 1, false);
             }
         }
@@ -96,7 +111,10 @@ public class OriginalTests
             using (asyncNonKeyedLocker.ConditionalLock(isFirst, Timeout.Infinite))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * Factorial(number - 1, false);
             }
         }
@@ -114,7 +132,10 @@ public class OriginalTests
             using (await asyncNonKeyedLocker.ConditionalLockAsync(isFirst, Timeout.Infinite))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * await Factorial(number - 1, false);
             }
         }
@@ -132,7 +153,10 @@ public class OriginalTests
             using (asyncNonKeyedLocker.ConditionalLock(isFirst, TimeSpan.Zero))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * Factorial(number - 1, false);
             }
         }
@@ -150,7 +174,10 @@ public class OriginalTests
             using (await asyncNonKeyedLocker.ConditionalLockAsync(isFirst, TimeSpan.Zero))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * await Factorial(number - 1, false);
             }
         }
@@ -168,7 +195,10 @@ public class OriginalTests
             using (asyncNonKeyedLocker.ConditionalLock(isFirst, Timeout.Infinite, new CancellationToken(false)))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * Factorial(number - 1, false);
             }
         }
@@ -186,7 +216,10 @@ public class OriginalTests
             using (await asyncNonKeyedLocker.ConditionalLockAsync(isFirst, Timeout.Infinite, new CancellationToken(false)))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * await Factorial(number - 1, false);
             }
         }
@@ -204,7 +237,10 @@ public class OriginalTests
             using (asyncNonKeyedLocker.ConditionalLock(isFirst, TimeSpan.Zero, new CancellationToken(false)))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * Factorial(number - 1, false);
             }
         }
@@ -222,7 +258,10 @@ public class OriginalTests
             using (await asyncNonKeyedLocker.ConditionalLockAsync(isFirst, TimeSpan.Zero, new CancellationToken(false)))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * await Factorial(number - 1, false);
             }
         }
@@ -244,6 +283,7 @@ public class OriginalTests
             Assert.Equal(asyncNonKeyedLocker.MaxCount, asyncNonKeyedLocker.GetRemainingCount());
             Assert.Equal(0, asyncNonKeyedLocker.GetCurrentCount());
         }
+
         Assert.Equal(0, asyncNonKeyedLocker.GetRemainingCount());
         Assert.Equal(asyncNonKeyedLocker.MaxCount, asyncNonKeyedLocker.GetCurrentCount());
     }
@@ -259,6 +299,7 @@ public class OriginalTests
             Assert.Equal(1, asyncNonKeyedLocker.GetRemainingCount());
             Assert.Equal(0, asyncNonKeyedLocker.GetCurrentCount());
         }
+
         Assert.Equal(0, asyncNonKeyedLocker.GetRemainingCount());
         Assert.Equal(1, asyncNonKeyedLocker.GetCurrentCount());
     }
@@ -274,6 +315,7 @@ public class OriginalTests
             Assert.Equal(1, asyncNonKeyedLocker.GetRemainingCount());
             Assert.Equal(0, asyncNonKeyedLocker.GetCurrentCount());
         }
+
         Assert.Equal(0, asyncNonKeyedLocker.GetRemainingCount());
         Assert.Equal(1, asyncNonKeyedLocker.GetCurrentCount());
     }
@@ -285,7 +327,8 @@ public class OriginalTests
         {
             using var asyncNonKeyedLocker = new AsyncNonKeyedLocker();
             using (asyncNonKeyedLocker.Lock(new CancellationToken(true)))
-            { }
+            {
+            }
         };
         action.Should().Throw<OperationCanceledException>();
     }
@@ -305,6 +348,7 @@ public class OriginalTests
             Assert.False(entered);
             Assert.False(((AsyncNonKeyedLockTimeoutReleaser)myLock2).EnteredSemaphore);
         }
+
         Assert.Equal(0, asyncNonKeyedLocker.GetRemainingCount());
         Assert.Equal(1, asyncNonKeyedLocker.GetCurrentCount());
     }
@@ -323,6 +367,7 @@ public class OriginalTests
             using var myLock2 = asyncNonKeyedLocker.LockOrNull(0);
             Assert.Null(myLock2);
         }
+
         Assert.Equal(0, asyncNonKeyedLocker.GetRemainingCount());
         Assert.Equal(1, asyncNonKeyedLocker.GetCurrentCount());
     }
@@ -342,6 +387,7 @@ public class OriginalTests
             Assert.False(entered);
             Assert.False(((AsyncNonKeyedLockTimeoutReleaser)myLock2).EnteredSemaphore);
         }
+
         Assert.Equal(0, asyncNonKeyedLocker.GetRemainingCount());
         Assert.Equal(1, asyncNonKeyedLocker.GetCurrentCount());
     }
@@ -360,6 +406,7 @@ public class OriginalTests
             using var myLock2 = asyncNonKeyedLocker.LockOrNull(TimeSpan.Zero);
             Assert.Null(myLock2);
         }
+
         Assert.Equal(0, asyncNonKeyedLocker.GetRemainingCount());
         Assert.Equal(1, asyncNonKeyedLocker.GetCurrentCount());
     }
@@ -376,6 +423,7 @@ public class OriginalTests
             Assert.Equal(1, asyncNonKeyedLocker.GetRemainingCount());
             Assert.Equal(0, asyncNonKeyedLocker.GetCurrentCount());
         }
+
         using (var myLock = asyncNonKeyedLocker.Lock(Timeout.Infinite, CancellationToken.None, out bool entered))
         {
             Assert.True(entered);
@@ -385,6 +433,7 @@ public class OriginalTests
             Assert.False(entered);
             Assert.False(((AsyncNonKeyedLockTimeoutReleaser)myLock2).EnteredSemaphore);
         }
+
         Assert.Equal(0, asyncNonKeyedLocker.GetRemainingCount());
         Assert.Equal(1, asyncNonKeyedLocker.GetCurrentCount());
     }
@@ -401,6 +450,7 @@ public class OriginalTests
             Assert.Equal(1, asyncNonKeyedLocker.GetRemainingCount());
             Assert.Equal(0, asyncNonKeyedLocker.GetCurrentCount());
         }
+
         using (var myLock = asyncNonKeyedLocker.LockOrNull(Timeout.Infinite, CancellationToken.None))
         {
             Assert.NotNull(myLock);
@@ -409,6 +459,7 @@ public class OriginalTests
             using var myLock2 = asyncNonKeyedLocker.LockOrNull(0, CancellationToken.None);
             Assert.Null(myLock2);
         }
+
         Assert.Equal(0, asyncNonKeyedLocker.GetRemainingCount());
         Assert.Equal(1, asyncNonKeyedLocker.GetCurrentCount());
     }
@@ -421,7 +472,8 @@ public class OriginalTests
         {
             using var asyncNonKeyedLocker = new AsyncNonKeyedLocker();
             using (asyncNonKeyedLocker.Lock(0, new CancellationToken(true), out entered))
-            { }
+            {
+            }
         };
         action.Should().Throw<OperationCanceledException>();
         entered.Should().BeFalse();
@@ -435,7 +487,8 @@ public class OriginalTests
         {
             using var asyncNonKeyedLocker = new AsyncNonKeyedLocker();
             using (asyncNonKeyedLocker.LockOrNull(0, new CancellationToken(true)))
-            { }
+            {
+            }
         };
         action.Should().Throw<OperationCanceledException>();
         entered.Should().BeFalse();
@@ -449,7 +502,8 @@ public class OriginalTests
         {
             using var asyncNonKeyedLocker = new AsyncNonKeyedLocker();
             using (asyncNonKeyedLocker.Lock(Timeout.Infinite, new CancellationToken(true), out entered))
-            { }
+            {
+            }
         };
         action.Should().Throw<OperationCanceledException>();
         entered.Should().BeFalse();
@@ -463,7 +517,8 @@ public class OriginalTests
         {
             using var asyncNonKeyedLocker = new AsyncNonKeyedLocker();
             using (asyncNonKeyedLocker.LockOrNull(Timeout.Infinite, new CancellationToken(true)))
-            { }
+            {
+            }
         };
         action.Should().Throw<OperationCanceledException>();
         entered.Should().BeFalse();
@@ -481,6 +536,7 @@ public class OriginalTests
             Assert.Equal(1, asyncNonKeyedLocker.GetRemainingCount());
             Assert.Equal(0, asyncNonKeyedLocker.GetCurrentCount());
         }
+
         using (var myLock = asyncNonKeyedLocker.Lock(Timeout.InfiniteTimeSpan, CancellationToken.None, out bool entered))
         {
             Assert.True(entered);
@@ -490,6 +546,7 @@ public class OriginalTests
             Assert.False(entered);
             Assert.False(((AsyncNonKeyedLockTimeoutReleaser)myLock2).EnteredSemaphore);
         }
+
         Assert.Equal(0, asyncNonKeyedLocker.GetRemainingCount());
         Assert.Equal(1, asyncNonKeyedLocker.GetCurrentCount());
     }
@@ -506,6 +563,7 @@ public class OriginalTests
             Assert.Equal(1, asyncNonKeyedLocker.GetRemainingCount());
             Assert.Equal(0, asyncNonKeyedLocker.GetCurrentCount());
         }
+
         using (var myLock = asyncNonKeyedLocker.LockOrNull(Timeout.InfiniteTimeSpan, CancellationToken.None))
         {
             Assert.NotNull(myLock);
@@ -514,6 +572,7 @@ public class OriginalTests
             using var myLock2 = asyncNonKeyedLocker.LockOrNull(TimeSpan.Zero, CancellationToken.None);
             Assert.Null(myLock2);
         }
+
         Assert.Equal(0, asyncNonKeyedLocker.GetRemainingCount());
         Assert.Equal(1, asyncNonKeyedLocker.GetCurrentCount());
     }
@@ -526,7 +585,8 @@ public class OriginalTests
         {
             using var asyncNonKeyedLocker = new AsyncNonKeyedLocker();
             using (asyncNonKeyedLocker.Lock(TimeSpan.Zero, new CancellationToken(true), out entered))
-            { }
+            {
+            }
         };
         action.Should().Throw<OperationCanceledException>();
         entered.Should().BeFalse();
@@ -540,7 +600,8 @@ public class OriginalTests
         {
             using var asyncNonKeyedLocker = new AsyncNonKeyedLocker();
             using (asyncNonKeyedLocker.LockOrNull(TimeSpan.Zero, new CancellationToken(true)))
-            { }
+            {
+            }
         };
         action.Should().Throw<OperationCanceledException>();
         entered.Should().BeFalse();
@@ -554,7 +615,8 @@ public class OriginalTests
         {
             using var asyncNonKeyedLocker = new AsyncNonKeyedLocker();
             using (asyncNonKeyedLocker.Lock(Timeout.InfiniteTimeSpan, new CancellationToken(true), out entered))
-            { }
+            {
+            }
         };
         action.Should().Throw<OperationCanceledException>();
         entered.Should().BeFalse();
@@ -568,7 +630,8 @@ public class OriginalTests
         {
             using var asyncNonKeyedLocker = new AsyncNonKeyedLocker();
             using (asyncNonKeyedLocker.LockOrNull(Timeout.InfiniteTimeSpan, new CancellationToken(true)))
-            { }
+            {
+            }
         };
         action.Should().Throw<OperationCanceledException>();
         entered.Should().BeFalse();

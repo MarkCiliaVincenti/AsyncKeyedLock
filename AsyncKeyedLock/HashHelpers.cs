@@ -58,30 +58,41 @@ namespace System.Collections
                 for (int divisor = 3; divisor <= limit; divisor += 2)
                 {
                     if ((candidate % divisor) == 0)
+                    {
                         return false;
+                    }
                 }
+
                 return true;
             }
+
             return candidate == 2;
         }
 
         public static int GetPrime(int min)
         {
             if (min < 0)
+            {
                 throw new ArgumentException("Hashtable's capacity overflowed and went negative. Check load factor, capacity and the current size of the table.");
+            }
 
             foreach (int prime in Primes)
             {
                 if (prime >= min)
+                {
                     return prime;
+                }
             }
 
             // Outside of our predefined table. Compute the hard way.
-            for (int i = (min | 1); i < int.MaxValue; i += 2)
+            for (int i = min | 1; i < int.MaxValue; i += 2)
             {
                 if (IsPrime(i) && ((i - 1) % HashPrime != 0))
+                {
                     return i;
+                }
             }
+
             return min;
         }
     }

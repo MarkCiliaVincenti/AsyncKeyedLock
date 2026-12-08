@@ -1,4 +1,4 @@
-// Copyright (c) All contributors.
+// Copyright (c) All contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
@@ -11,10 +11,12 @@ namespace AsyncKeyedLock;
 /// <summary>
 /// Represents an <see cref="IDisposable"/> for AsyncKeyedLock.
 /// </summary>
+/// <typeparam name="TKey">The type of key used to identify a lock.</typeparam>
 #if NET5_0_OR_GREATER
 [SkipLocalsInit]
 #endif
-public sealed class AsyncKeyedLockReleaser<TKey> : IDisposable where TKey : notnull
+public sealed class AsyncKeyedLockReleaser<TKey> : IDisposable
+    where TKey : notnull
 {
 #if NET9_0_OR_GREATER
     private readonly Lock? _lock;
@@ -54,7 +56,7 @@ public sealed class AsyncKeyedLockReleaser<TKey> : IDisposable where TKey : notn
     }
 
     /// <summary>
-    /// The key used for locking.
+    /// Gets the key used for locking.
     /// </summary>
     public TKey Key
     {
@@ -63,7 +65,7 @@ public sealed class AsyncKeyedLockReleaser<TKey> : IDisposable where TKey : notn
     }
 
     /// <summary>
-    /// The number of threads processing or waiting to process for the specific <see cref="Key"/>.
+    /// Gets the number of threads processing or waiting to process for the specific <see cref="Key"/>.
     /// </summary>
     public int ReferenceCount
     {
@@ -72,7 +74,7 @@ public sealed class AsyncKeyedLockReleaser<TKey> : IDisposable where TKey : notn
     }
 
     /// <summary>
-    /// The exposed <see cref="SemaphoreSlim"/> instance used to limit the number of threads that can access the lock concurrently.
+    /// Gets the exposed <see cref="SemaphoreSlim"/> instance used to limit the number of threads that can access the lock concurrently.
     /// </summary>
     public SemaphoreSlim SemaphoreSlim => _semaphoreSlim;
 
@@ -112,6 +114,7 @@ public sealed class AsyncKeyedLockReleaser<TKey> : IDisposable where TKey : notn
                     {
                         ++_referenceCount;
                     }
+
                     return keysEqual;
                 }
 
@@ -126,8 +129,10 @@ public sealed class AsyncKeyedLockReleaser<TKey> : IDisposable where TKey : notn
                 Monitor.Exit(this);
 #endif
             }
+
             return CompleteIncrement(currentKey, key);
         }
+
         return false;
     }
 
@@ -158,10 +163,12 @@ public sealed class AsyncKeyedLockReleaser<TKey> : IDisposable where TKey : notn
                 Monitor.Exit(this);
                 return false;
             }
+
             ++_referenceCount;
             Monitor.Exit(this);
             return true;
         }
+
         return false;
     }
 

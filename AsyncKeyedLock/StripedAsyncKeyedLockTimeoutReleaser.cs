@@ -1,4 +1,4 @@
-// Copyright (c) All contributors.
+// Copyright (c) All contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
@@ -15,17 +15,18 @@ namespace AsyncKeyedLock;
 #endif
 public sealed class StripedAsyncKeyedLockTimeoutReleaser : IDisposable
 {
-    /// <summary>
-    /// True if the timeout was reached, false if not.
-    /// </summary>
-    public bool EnteredSemaphore { get; internal set; }
-    internal readonly StripedAsyncKeyedLockReleaser _releaser;
+    private readonly StripedAsyncKeyedLockReleaser _releaser;
 
     internal StripedAsyncKeyedLockTimeoutReleaser(bool enteredSemaphore, StripedAsyncKeyedLockReleaser releaser)
     {
         EnteredSemaphore = enteredSemaphore;
         _releaser = releaser;
     }
+
+    /// <summary>
+    /// Gets a value indicating whether true if the timeout was reached, false if not.
+    /// </summary>
+    public bool EnteredSemaphore { get; internal set; }
 
     /// <summary>
     /// Releases the <see cref="SemaphoreSlim"/> object once, depending on whether or not the semaphore was entered.

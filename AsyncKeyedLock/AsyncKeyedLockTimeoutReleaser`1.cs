@@ -1,4 +1,4 @@
-// Copyright (c) All contributors.
+// Copyright (c) All contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
@@ -10,6 +10,7 @@ namespace AsyncKeyedLock;
 /// <summary>
 /// Represents an <see cref="IDisposable"/> for AsyncKeyedLock with timeouts.
 /// </summary>
+/// <typeparam name="TKey">The type of key used to identify a lock.</typeparam>
 /// <remarks>
 /// Creates a releaser that only disposes the <see cref="SemaphoreSlim"/> if enteredSemaphore is true.
 /// </remarks>
@@ -18,17 +19,18 @@ namespace AsyncKeyedLock;
 #if NET5_0_OR_GREATER
 [SkipLocalsInit]
 #endif
-public sealed class AsyncKeyedLockTimeoutReleaser<TKey>(bool enteredSemaphore, AsyncKeyedLockReleaser<TKey> releaser) : IDisposable where TKey : notnull
+public sealed class AsyncKeyedLockTimeoutReleaser<TKey>(bool enteredSemaphore, AsyncKeyedLockReleaser<TKey> releaser) : IDisposable
+    where TKey : notnull
 {
+    private readonly AsyncKeyedLockReleaser<TKey> _releaser = releaser;
+
     /// <summary>
-    /// True if the timeout was reached, false if not.
+    /// Gets a value indicating whether true if the timeout was reached, false if not.
     /// </summary>
     public bool EnteredSemaphore => enteredSemaphore;
 
-    internal readonly AsyncKeyedLockReleaser<TKey> _releaser = releaser;
-
     /// <summary>
-    /// Releases the <see cref="SemaphoreSlim"/> object once, depending on whether or not the semaphore was entered.
+    /// Releases the <see cref="SemaphoreSlim"/> object once, depending on whether the semaphore was entered.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Dispose()

@@ -1,4 +1,9 @@
+// Copyright (c) All contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
 using Xunit;
+// ReSharper disable AccessToDisposedClosure
+// ReSharper disable MethodSupportsCancellation
 
 namespace AsyncKeyedLock.Tests;
 
@@ -73,11 +78,16 @@ public class TryLockAsyncTests
         Func<bool> isInUse,
         Func<Func<Task>?, CancellationToken, ValueTask<bool>> tryLock,
         bool cancellable = false) =>
-        VerifyAsync(acquire, isInUse, tryLock, callback => () =>
-        {
-            callback();
-            return Task.CompletedTask;
-        }, cancellable);
+        VerifyAsync(
+            acquire,
+            isInUse,
+            tryLock,
+            callback => () =>
+            {
+                callback();
+                return Task.CompletedTask;
+            },
+            cancellable);
 
     private static async Task VerifyAsync<TCallback>(
         Func<IDisposable> acquire,

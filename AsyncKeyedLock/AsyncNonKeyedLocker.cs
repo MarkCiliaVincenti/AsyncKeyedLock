@@ -1,4 +1,4 @@
-// Copyright (c) All contributors.
+// Copyright (c) All contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
@@ -11,21 +11,21 @@ namespace AsyncKeyedLock;
 /// <summary>
 /// Represents a lock, limiting concurrent threads to a specified number.
 /// </summary>
-/// <remarks>
-/// The maximum number of requests for the semaphore that can be granted concurrently. Defaults to 1.
-/// </remarks>
+/// <param name="maxCount">The maximum number of requests for the semaphore that can be granted concurrently. Defaults to 1.</param>
 [System.Diagnostics.DebuggerDisplay("Current Count = {GetCurrentCount()}")]
 public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
 {
+#pragma warning disable SA1401 // Fields should be private
+    internal SemaphoreSlim _semaphoreSlim = new(maxCount, maxCount);
+#pragma warning restore SA1401 // Fields should be private
 
     /// <summary>
-    /// The maximum number of requests for the semaphore that can be granted concurrently. Defaults to 1.
+    /// Gets the maximum number of requests for the semaphore that can be granted concurrently. Defaults to 1.
     /// </summary>
     public int MaxCount => maxCount;
 
-    internal SemaphoreSlim _semaphoreSlim = new(maxCount, maxCount);
-
     #region Synchronous
+
     /// <summary>
     /// Synchronously lock.
     /// </summary>
@@ -62,6 +62,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
             _semaphoreSlim.Wait();
             return new AsyncNonKeyedLockReleaser(this);
         }
+
         entered = _semaphoreSlim.Wait(millisecondsTimeout);
         return new AsyncNonKeyedLockTimeoutReleaser(this, entered);
     }
@@ -81,6 +82,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
             _semaphoreSlim.Wait();
             return new AsyncNonKeyedLockReleaser(this);
         }
+
         entered = _semaphoreSlim.Wait(timeout);
         return new AsyncNonKeyedLockTimeoutReleaser(this, entered);
     }
@@ -103,6 +105,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
                 _semaphoreSlim.Wait(cancellationToken);
                 return new AsyncNonKeyedLockReleaser(this);
             }
+
             entered = _semaphoreSlim.Wait(millisecondsTimeout, cancellationToken);
             return new AsyncNonKeyedLockTimeoutReleaser(this, entered);
         }
@@ -131,6 +134,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
                 _semaphoreSlim.Wait(cancellationToken);
                 return new AsyncNonKeyedLockReleaser(this);
             }
+
             entered = _semaphoreSlim.Wait(timeout, cancellationToken);
             return new AsyncNonKeyedLockTimeoutReleaser(this, entered);
         }
@@ -152,6 +156,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return new AsyncNonKeyedLockReleaser(this);
         }
+
         return null;
     }
 
@@ -166,6 +171,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return new AsyncNonKeyedLockReleaser(this);
         }
+
         return null;
     }
 
@@ -181,6 +187,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return new AsyncNonKeyedLockReleaser(this);
         }
+
         return null;
     }
 
@@ -196,11 +203,13 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return new AsyncNonKeyedLockReleaser(this);
         }
+
         return null;
     }
     #endregion Synchronous
 
     #region Asynchronous
+
     /// <summary>
     /// Asynchronously lock.
     /// </summary>
@@ -306,6 +315,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return new AsyncNonKeyedLockReleaser(this);
         }
+
         return null;
     }
 
@@ -321,6 +331,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return new AsyncNonKeyedLockReleaser(this);
         }
+
         return null;
     }
 
@@ -337,6 +348,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return new AsyncNonKeyedLockReleaser(this);
         }
+
         return null;
     }
 
@@ -353,6 +365,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return new AsyncNonKeyedLockReleaser(this);
         }
+
         return null;
     }
     #endregion Asynchronous
@@ -465,6 +478,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return new AsyncNonKeyedLockReleaser(this);
         }
+
         return null;
     }
 
@@ -480,6 +494,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return new AsyncNonKeyedLockReleaser(this);
         }
+
         return null;
     }
 
@@ -496,6 +511,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return new AsyncNonKeyedLockReleaser(this);
         }
+
         return null;
     }
 
@@ -512,6 +528,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return new AsyncNonKeyedLockReleaser(this);
         }
+
         return null;
     }
 #pragma warning restore CA1068 // CancellationToken parameters must come last
@@ -519,6 +536,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     #endregion AsynchronousNet8.0
 
     #region ConditionalSynchronous
+
     /// <summary>
     /// Synchronously lock. If the condition is false, it enters without locking.
     /// </summary>
@@ -530,6 +548,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return Lock();
         }
+
         return null;
     }
 
@@ -545,6 +564,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return Lock(cancellationToken);
         }
+
         return null;
     }
 
@@ -560,6 +580,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return LockOrNull(millisecondsTimeout);
         }
+
         return null;
     }
 
@@ -575,6 +596,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return LockOrNull(timeout);
         }
+
         return null;
     }
 
@@ -591,6 +613,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return LockOrNull(millisecondsTimeout, cancellationToken);
         }
+
         return null;
     }
 
@@ -607,11 +630,13 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return LockOrNull(timeout, cancellationToken);
         }
+
         return null;
     }
     #endregion ConditionalSynchronous
 
     #region ConditionalAsynchronous
+
     /// <summary>
     /// Asynchronously lock. If the condition is false, it enters without locking.
     /// </summary>
@@ -624,6 +649,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return await LockAsync(continueOnCapturedContext).ConfigureAwait(continueOnCapturedContext);
         }
+
         return null;
     }
 
@@ -640,6 +666,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return await LockAsync(cancellationToken, continueOnCapturedContext).ConfigureAwait(continueOnCapturedContext);
         }
+
         return null;
     }
 
@@ -656,6 +683,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return await LockOrNullAsync(millisecondsTimeout, continueOnCapturedContext).ConfigureAwait(continueOnCapturedContext);
         }
+
         return null;
     }
 
@@ -672,6 +700,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return await LockOrNullAsync(timeout, continueOnCapturedContext).ConfigureAwait(continueOnCapturedContext);
         }
+
         return null;
     }
 
@@ -689,6 +718,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return await LockOrNullAsync(millisecondsTimeout, cancellationToken, continueOnCapturedContext).ConfigureAwait(continueOnCapturedContext);
         }
+
         return null;
     }
 
@@ -706,6 +736,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         {
             return await LockOrNullAsync(timeout, cancellationToken, continueOnCapturedContext).ConfigureAwait(continueOnCapturedContext);
         }
+
         return null;
     }
     #endregion ConditionalAsynchronous
@@ -726,6 +757,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
             await _semaphoreSlim.WaitAsync().ConfigureAwait(configureAwaitOptions);
             return new AsyncNonKeyedLockReleaser(this);
         }
+
         return null;
     }
 
@@ -743,6 +775,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
             await _semaphoreSlim.WaitAsync(cancellationToken).ConfigureAwait(configureAwaitOptions);
             return new AsyncNonKeyedLockReleaser(this);
         }
+
         return null;
     }
 
@@ -761,8 +794,10 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
             {
                 return new AsyncNonKeyedLockReleaser(this);
             }
+
             return null;
         }
+
         return null;
     }
 
@@ -781,8 +816,10 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
             {
                 return new AsyncNonKeyedLockReleaser(this);
             }
+
             return null;
         }
+
         return null;
     }
 
@@ -802,8 +839,10 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
             {
                 return new AsyncNonKeyedLockReleaser(this);
             }
+
             return null;
         }
+
         return null;
     }
 
@@ -823,8 +862,10 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
             {
                 return new AsyncNonKeyedLockReleaser(this);
             }
+
             return null;
         }
+
         return null;
     }
 #pragma warning restore CA1068 // CancellationToken parameters must come last

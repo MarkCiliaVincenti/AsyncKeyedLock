@@ -429,6 +429,9 @@ dotnet_diagnostic.SA1108.severity = none
 # disable warning SA1118: Parameter must not span multiple lines.
 dotnet_diagnostic.SA1118.severity = none
 
+# disable warning SA1124: Do not use regions
+dotnet_diagnostic.SA1124.severity = none
+
 # disable warning SA1128:: Put constructor initializers on their own line
 dotnet_diagnostic.SA1128.severity = none
 
@@ -517,10 +520,7 @@ dotnet_diagnostic.IDISP007.severity = suggestion
 # disable warning IDISP008: Don't assign member with injected and created disposables
 dotnet_diagnostic.IDISP008.severity = suggestion
 
-[tests/**.{cs,vb}]
-# disable warning SA0001: XML comment analysis is disabled due to project configuration
-dotnet_diagnostic.SA0001.severity = none
-
+[**/*Tests/**/*.cs]
 # disable warning CA1707: Identifiers should not contain underscores
 dotnet_diagnostic.CA1707.severity = none
 
@@ -535,3 +535,11 @@ dotnet_diagnostic.xUnit1028.severity = none
 
 # CA1826: Do not use Enumerable methods on indexable collections
 dotnet_diagnostic.CA1826.severity = suggestion
+
+dotnet_diagnostic.SA1633.severity = warning
+
+dotnet_diagnostic.SA0001.severity = none
+
+[AsyncKeyedLock/HashHelpers.cs]
+# Preserve the copyright and license header from the .NET runtime source.
+dotnet_diagnostic.SA1636.severity = none

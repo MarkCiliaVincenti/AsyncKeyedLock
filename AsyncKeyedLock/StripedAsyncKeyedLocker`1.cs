@@ -1,4 +1,4 @@
-// Copyright (c) All contributors.
+// Copyright (c) All contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
@@ -12,18 +12,17 @@ using System.Threading.Tasks;
     "4000001000100a5cffbe51901ba498a225214c7eee4ff5f0341aad9f7605a596e72dbffdf234bcf2c157f7e3a4e2a3900cbc0d3919a6b" +
     "938cdf09e2aa5949fdd8f1dbda151853a00a08578724fb36f8c44112dadf388f75a5aab469f51a43b49f2e2fce355357291b01471606b" +
     "0c071fd5fe1641f1c7b0165d16f365748a613671681938cf6c1")]
+
 namespace AsyncKeyedLock;
 
 /// <summary>
 /// Represents a thread-safe keyed locker based on striped locking that allows you to lock based on a key (keyed semaphores), only allowing a specified number of concurrent threads that share the same key.
 /// </summary>
-/// <typeparam name="TKey"></typeparam>
-public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
+/// <typeparam name="TKey">The type of the key.</typeparam>
+public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
+    where TKey : notnull
 {
-    /// <summary>
-    /// The maximum number of requests for the semaphore that can be granted concurrently. Defaults to 1.
-    /// </summary>
-    public int MaxCount { get; private set; }
+    private readonly int _maxCount;
     private readonly StripedAsyncKeyedLockReleaser[] _releasers;
     private readonly IEqualityComparer<TKey> _comparer;
     private readonly int _numberOfStripes;
@@ -37,7 +36,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
     /// <param name="comparer">The equality comparison implementation to use when comparing keys.</param>
     public StripedAsyncKeyedLocker(int numberOfStripes = 4049, int maxCount = 1, IEqualityComparer<TKey>? comparer = null)
     {
-        MaxCount = maxCount;
+        _maxCount = maxCount;
         _numberOfStripes = HashHelpers.GetPrime(numberOfStripes);
         _comparer = comparer ?? EqualityComparer<TKey>.Default;
         _releasers = new StripedAsyncKeyedLockReleaser[_numberOfStripes];
@@ -47,10 +46,16 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         }
     }
 
+    /// <summary>
+    /// Gets the maximum number of requests for the semaphore that can be granted concurrently. Defaults to 1.
+    /// </summary>
+    public int MaxCount => _maxCount;
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private StripedAsyncKeyedLockReleaser Get(TKey key) => _releasers[(_comparer.GetHashCode(key) & int.MaxValue) % _numberOfStripes];
 
     #region Synchronous
+
     /// <summary>
     /// Synchronously lock based on a key.
     /// </summary>
@@ -93,11 +98,13 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
             releaser.SemaphoreSlim.Wait();
             return releaser;
         }
+
         entered = releaser.SemaphoreSlim.Wait(millisecondsTimeout);
         if (entered)
         {
             return new StripedAsyncKeyedLockTimeoutReleaser(true, releaser);
         }
+
         return _emptyDisposable;
     }
 
@@ -118,11 +125,13 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
             releaser.SemaphoreSlim.Wait();
             return releaser;
         }
+
         entered = releaser.SemaphoreSlim.Wait(timeout);
         if (entered)
         {
             return new StripedAsyncKeyedLockTimeoutReleaser(true, releaser);
         }
+
         return _emptyDisposable;
     }
 
@@ -146,11 +155,13 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
                 releaser.SemaphoreSlim.Wait(cancellationToken);
                 return releaser;
             }
+
             entered = releaser.SemaphoreSlim.Wait(millisecondsTimeout, cancellationToken);
             if (entered)
             {
                 return new StripedAsyncKeyedLockTimeoutReleaser(true, releaser);
             }
+
             return _emptyDisposable;
         }
         catch (OperationCanceledException)
@@ -180,11 +191,13 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
                 releaser.SemaphoreSlim.Wait(cancellationToken);
                 return releaser;
             }
+
             entered = releaser.SemaphoreSlim.Wait(timeout, cancellationToken);
             if (entered)
             {
                 return new StripedAsyncKeyedLockTimeoutReleaser(true, releaser);
             }
+
             return _emptyDisposable;
         }
         catch (OperationCanceledException)
@@ -207,6 +220,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return releaser;
         }
+
         return null;
     }
 
@@ -223,6 +237,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return releaser;
         }
+
         return null;
     }
 
@@ -240,6 +255,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return releaser;
         }
+
         return null;
     }
 
@@ -257,11 +273,13 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return releaser;
         }
+
         return null;
     }
     #endregion Synchronous
 
     #region SynchronousTry
+
     /// <summary>
     /// Synchronously lock based on a key, setting a limit for the number of milliseconds to wait, and if not timed out, scynchronously execute an action and release.
     /// </summary>
@@ -288,6 +306,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             releaser.Dispose();
         }
+
         return true;
     }
 
@@ -317,6 +336,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             releaser.Dispose();
         }
+
         return true;
     }
 
@@ -347,6 +367,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             releaser.Dispose();
         }
+
         return true;
     }
 
@@ -377,11 +398,13 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             releaser.Dispose();
         }
+
         return true;
     }
     #endregion SynchronousTry
 
     #region AsynchronousTry
+
     /// <summary>
     /// Asynchronously lock based on a key, setting a limit for the number of milliseconds to wait, and if not timed out, scynchronously execute an action and release.
     /// </summary>
@@ -409,6 +432,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             releaser.Dispose();
         }
+
         return true;
     }
 
@@ -439,6 +463,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             releaser.Dispose();
         }
+
         return true;
     }
 
@@ -469,6 +494,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             releaser.Dispose();
         }
+
         return true;
     }
 
@@ -499,6 +525,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             releaser.Dispose();
         }
+
         return true;
     }
 
@@ -530,6 +557,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             releaser.Dispose();
         }
+
         return true;
     }
 
@@ -561,6 +589,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             releaser.Dispose();
         }
+
         return true;
     }
 
@@ -592,6 +621,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             releaser.Dispose();
         }
+
         return true;
     }
 
@@ -623,6 +653,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             releaser.Dispose();
         }
+
         return true;
     }
     #endregion AsynchronousTry
@@ -657,6 +688,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             releaser.Dispose();
         }
+
         return true;
     }
 
@@ -687,6 +719,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             releaser.Dispose();
         }
+
         return true;
     }
 
@@ -717,6 +750,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             releaser.Dispose();
         }
+
         return true;
     }
 
@@ -747,6 +781,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             releaser.Dispose();
         }
+
         return true;
     }
 
@@ -778,6 +813,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             releaser.Dispose();
         }
+
         return true;
     }
 
@@ -809,6 +845,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             releaser.Dispose();
         }
+
         return true;
     }
 
@@ -840,6 +877,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             releaser.Dispose();
         }
+
         return true;
     }
 
@@ -871,6 +909,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             releaser.Dispose();
         }
+
         return true;
     }
 #pragma warning restore CA1068 // CancellationToken parameters must come last
@@ -878,6 +917,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
     #endregion AsynchronousTryNet8.0
 
     #region Asynchronous
+
     /// <summary>
     /// Asynchronously lock based on a key.
     /// </summary>
@@ -977,6 +1017,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return releaser;
         }
+
         return null;
     }
 
@@ -994,6 +1035,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return releaser;
         }
+
         return null;
     }
 
@@ -1012,6 +1054,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return releaser;
         }
+
         return null;
     }
 
@@ -1030,6 +1073,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return releaser;
         }
+
         return null;
     }
     #endregion Asynchronous
@@ -1121,6 +1165,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         var releaser = Get(key);
         return new StripedAsyncKeyedLockTimeoutReleaser(await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(configureAwaitOptions), releaser);
     }
+
     /// <summary>
     /// Asynchronously lock based on a key, setting a limit for the number of milliseconds to wait.
     /// </summary>
@@ -1135,6 +1180,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return releaser;
         }
+
         return null;
     }
 
@@ -1152,6 +1198,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return releaser;
         }
+
         return null;
     }
 
@@ -1170,6 +1217,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return releaser;
         }
+
         return null;
     }
 
@@ -1188,6 +1236,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return releaser;
         }
+
         return null;
     }
 #pragma warning restore CA1068 // CancellationToken parameters must come last
@@ -1195,6 +1244,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
     #endregion AsynchronousNet8.0
 
     #region ConditionalSynchronous
+
     /// <summary>
     /// Synchronously lock based on a key. If the condition is false, it enters without locking.
     /// </summary>
@@ -1207,6 +1257,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return Lock(key);
         }
+
         return null;
     }
 
@@ -1223,6 +1274,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return Lock(key, cancellationToken);
         }
+
         return null;
     }
 
@@ -1239,6 +1291,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return LockOrNull(key, millisecondsTimeout);
         }
+
         return null;
     }
 
@@ -1255,6 +1308,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return LockOrNull(key, timeout);
         }
+
         return null;
     }
 
@@ -1272,6 +1326,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return LockOrNull(key, millisecondsTimeout, cancellationToken);
         }
+
         return null;
     }
 
@@ -1289,11 +1344,13 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return LockOrNull(key, timeout, cancellationToken);
         }
+
         return null;
     }
     #endregion ConditionalSynchronous
 
     #region ConditionalAsynchronous
+
     /// <summary>
     /// Asynchronously lock based on a key. If the condition is false, it enters without locking.
     /// </summary>
@@ -1307,6 +1364,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return await LockAsync(key, continueOnCapturedContext).ConfigureAwait(continueOnCapturedContext);
         }
+
         return null;
     }
 
@@ -1324,6 +1382,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return await LockAsync(key, cancellationToken, continueOnCapturedContext).ConfigureAwait(continueOnCapturedContext);
         }
+
         return null;
     }
 
@@ -1341,6 +1400,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return await LockOrNullAsync(key, millisecondsTimeout, continueOnCapturedContext).ConfigureAwait(continueOnCapturedContext);
         }
+
         return null;
     }
 
@@ -1358,6 +1418,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return await LockOrNullAsync(key, timeout, continueOnCapturedContext).ConfigureAwait(continueOnCapturedContext);
         }
+
         return null;
     }
 
@@ -1376,6 +1437,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return await LockOrNullAsync(key, millisecondsTimeout, cancellationToken, continueOnCapturedContext).ConfigureAwait(continueOnCapturedContext);
         }
+
         return null;
     }
 
@@ -1394,6 +1456,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
         {
             return await LockOrNullAsync(key, timeout, cancellationToken, continueOnCapturedContext).ConfigureAwait(continueOnCapturedContext);
         }
+
         return null;
     }
     #endregion ConditionalAsynchronous
@@ -1416,6 +1479,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
             await releaser.SemaphoreSlim.WaitAsync().ConfigureAwait(configureAwaitOptions);
             return releaser;
         }
+
         return null;
     }
 
@@ -1435,6 +1499,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
             await releaser.SemaphoreSlim.WaitAsync(cancellationToken).ConfigureAwait(configureAwaitOptions);
             return releaser;
         }
+
         return null;
     }
 
@@ -1455,8 +1520,10 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
             {
                 return releaser;
             }
+
             return null;
         }
+
         return null;
     }
 
@@ -1477,8 +1544,10 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
             {
                 return releaser;
             }
+
             return null;
         }
+
         return null;
     }
 
@@ -1500,8 +1569,10 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
             {
                 return releaser;
             }
+
             return null;
         }
+
         return null;
     }
 
@@ -1523,8 +1594,10 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
             {
                 return releaser;
             }
+
             return null;
         }
+
         return null;
     }
 #pragma warning restore CA1068 // CancellationToken parameters must come last
@@ -1543,7 +1616,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable where TKey : not
     /// <summary>
     /// Disposes the StripedAsyncKeyedLocker.
     /// </summary>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "<Pending>")]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Best effort")]
     public void Dispose()
     {
         foreach (var releaser in _releasers)

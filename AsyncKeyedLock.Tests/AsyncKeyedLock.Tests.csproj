@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFrameworks>net8.0;net9.0;net11.0</TargetFrameworks>
@@ -9,7 +9,8 @@
     <IsTestProject>true</IsTestProject>
     <AssemblyOriginatorKeyFile>AsyncKeyedLock.Tests.snk</AssemblyOriginatorKeyFile>
     <SuppressNETCoreSdkPreviewMessage>true</SuppressNETCoreSdkPreviewMessage>
-    <NoWarn>$(NoWarn);CS0618;CA5394</NoWarn>
+    <!-- Test assemblies do not generate XML documentation. -->
+    <NoWarn>$(NoWarn);CS0618;CA5394;SA0001</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
