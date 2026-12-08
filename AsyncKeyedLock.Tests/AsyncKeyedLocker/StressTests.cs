@@ -1,6 +1,9 @@
-using AsyncKeyedLock.Tests.Helpers;
+// Copyright (c) All contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
 using System.Collections.Concurrent;
 using System.Globalization;
+using AsyncKeyedLock.Tests.Helpers;
 using FluentAssertions;
 using ListShuffle;
 using Xunit;
@@ -32,7 +35,7 @@ public class StressTests
         var locks = 5000;
         var concurrency = 50;
         using var asyncKeyedLocker = new AsyncKeyedLocker<object>(o => { o.PoolSize = 0; });
-        var concurrentQueue = new ConcurrentQueue<(bool entered, int key)>();
+        var concurrentQueue = new ConcurrentQueue<(bool Entered, int Key)>();
 
         var tasks = Enumerable.Range(1, locks * concurrency)
             .Select(async i =>
@@ -55,23 +58,25 @@ public class StressTests
         while (valid && !concurrentQueue.IsEmpty)
         {
             concurrentQueue.TryDequeue(out var result);
-            if (result.entered)
+            if (result.Entered)
             {
-                if (entered.Contains(result.key))
+                if (entered.Contains(result.Key))
                 {
                     valid = false;
                     break;
                 }
-                entered.Add(result.key);
+
+                entered.Add(result.Key);
             }
             else
             {
-                if (!entered.Contains(result.key))
+                if (!entered.Contains(result.Key))
                 {
                     valid = false;
                     break;
                 }
-                entered.Remove(result.key);
+
+                entered.Remove(result.Key);
             }
         }
 
@@ -84,7 +89,7 @@ public class StressTests
         var locks = 5000;
         var concurrency = 50;
         using var asyncKeyedLocker = new AsyncKeyedLocker<int>(o => { o.PoolSize = 0; });
-        var concurrentQueue = new ConcurrentQueue<(bool entered, int key)>();
+        var concurrentQueue = new ConcurrentQueue<(bool Entered, int Key)>();
 
         var tasks = Enumerable.Range(1, locks * concurrency)
             .Select(async i =>
@@ -107,23 +112,25 @@ public class StressTests
         while (valid && !concurrentQueue.IsEmpty)
         {
             concurrentQueue.TryDequeue(out var result);
-            if (result.entered)
+            if (result.Entered)
             {
-                if (entered.Contains(result.key))
+                if (entered.Contains(result.Key))
                 {
                     valid = false;
                     break;
                 }
-                entered.Add(result.key);
+
+                entered.Add(result.Key);
             }
             else
             {
-                if (!entered.Contains(result.key))
+                if (!entered.Contains(result.Key))
                 {
                     valid = false;
                     break;
                 }
-                entered.Remove(result.key);
+
+                entered.Remove(result.Key);
             }
         }
 
@@ -182,7 +189,7 @@ public class StressTests
         var locks = 50_000;
         var concurrency = 50;
         using var asyncKeyedLocker = new AsyncKeyedLocker<int>(o => o.PoolSize = 50_000, Environment.ProcessorCount, 50_000);
-        var concurrentQueue = new ConcurrentQueue<(bool entered, int key)>();
+        var concurrentQueue = new ConcurrentQueue<(bool Entered, int Key)>();
 
         var tasks = Enumerable.Range(1, locks * concurrency)
             .Select(async i =>
@@ -205,23 +212,25 @@ public class StressTests
         while (valid && !concurrentQueue.IsEmpty)
         {
             concurrentQueue.TryDequeue(out var result);
-            if (result.entered)
+            if (result.Entered)
             {
-                if (entered.Contains(result.key))
+                if (entered.Contains(result.Key))
                 {
                     valid = false;
                     break;
                 }
-                entered.Add(result.key);
+
+                entered.Add(result.Key);
             }
             else
             {
-                if (!entered.Contains(result.key))
+                if (!entered.Contains(result.Key))
                 {
                     valid = false;
                     break;
                 }
-                entered.Remove(result.key);
+
+                entered.Remove(result.Key);
             }
         }
 
@@ -233,12 +242,15 @@ public class StressTests
     {
         var locks = 50_000;
         var concurrency = 50;
-        using var asyncKeyedLocker = new AsyncKeyedLocker<int>(o =>
-            {
-                o.PoolSize = 50_000;
-                o.PoolInitialFill = 0;
-            }, Environment.ProcessorCount, 50_000);
-        var concurrentQueue = new ConcurrentQueue<(bool entered, int key)>();
+        using var asyncKeyedLocker = new AsyncKeyedLocker<int>(
+            o =>
+                {
+                    o.PoolSize = 50_000;
+                    o.PoolInitialFill = 0;
+                },
+            Environment.ProcessorCount,
+            50_000);
+        var concurrentQueue = new ConcurrentQueue<(bool Entered, int Key)>();
 
         var tasks = Enumerable.Range(1, locks * concurrency)
             .Select(async i =>
@@ -261,23 +273,25 @@ public class StressTests
         while (valid && !concurrentQueue.IsEmpty)
         {
             concurrentQueue.TryDequeue(out var result);
-            if (result.entered)
+            if (result.Entered)
             {
-                if (entered.Contains(result.key))
+                if (entered.Contains(result.Key))
                 {
                     valid = false;
                     break;
                 }
-                entered.Add(result.key);
+
+                entered.Add(result.Key);
             }
             else
             {
-                if (!entered.Contains(result.key))
+                if (!entered.Contains(result.Key))
                 {
                     valid = false;
                     break;
                 }
-                entered.Remove(result.key);
+
+                entered.Remove(result.Key);
             }
         }
 
@@ -290,7 +304,7 @@ public class StressTests
         var locks = 50_000;
         var concurrency = 50;
         using var asyncKeyedLocker = new AsyncKeyedLocker<int>(o => o.PoolSize = Environment.ProcessorCount, Environment.ProcessorCount, 50_000);
-        var concurrentQueue = new ConcurrentQueue<(bool entered, int key)>();
+        var concurrentQueue = new ConcurrentQueue<(bool Entered, int Key)>();
 
         var tasks = Enumerable.Range(1, locks * concurrency)
             .Select(async i =>
@@ -313,23 +327,25 @@ public class StressTests
         while (valid && !concurrentQueue.IsEmpty)
         {
             concurrentQueue.TryDequeue(out var result);
-            if (result.entered)
+            if (result.Entered)
             {
-                if (entered.Contains(result.key))
+                if (entered.Contains(result.Key))
                 {
                     valid = false;
                     break;
                 }
-                entered.Add(result.key);
+
+                entered.Add(result.Key);
             }
             else
             {
-                if (!entered.Contains(result.key))
+                if (!entered.Contains(result.Key))
                 {
                     valid = false;
                     break;
                 }
-                entered.Remove(result.key);
+
+                entered.Remove(result.Key);
             }
         }
 
@@ -342,7 +358,7 @@ public class StressTests
         var locks = 50_000;
         var concurrency = 50;
         using var asyncKeyedLocker = new AsyncKeyedLocker<int>(o => o.PoolSize = 10_000, Environment.ProcessorCount, 50_000);
-        var concurrentQueue = new ConcurrentQueue<(bool entered, int key)>();
+        var concurrentQueue = new ConcurrentQueue<(bool Entered, int Key)>();
 
         var tasks = Enumerable.Range(1, locks * concurrency)
             .Select(async i =>
@@ -365,23 +381,25 @@ public class StressTests
         while (valid && !concurrentQueue.IsEmpty)
         {
             concurrentQueue.TryDequeue(out var result);
-            if (result.entered)
+            if (result.Entered)
             {
-                if (entered.Contains(result.key))
+                if (entered.Contains(result.Key))
                 {
                     valid = false;
                     break;
                 }
-                entered.Add(result.key);
+
+                entered.Add(result.Key);
             }
             else
             {
-                if (!entered.Contains(result.key))
+                if (!entered.Contains(result.Key))
                 {
                     valid = false;
                     break;
                 }
-                entered.Remove(result.key);
+
+                entered.Remove(result.Key);
             }
         }
 
@@ -394,7 +412,7 @@ public class StressTests
         var locks = 5000;
         var concurrency = 50;
         using var asyncKeyedLocker = new AsyncKeyedLocker<string>(o => { o.PoolSize = 0; });
-        var concurrentQueue = new ConcurrentQueue<(bool entered, string key)>();
+        var concurrentQueue = new ConcurrentQueue<(bool Entered, string Key)>();
 
         var tasks = Enumerable.Range(1, locks * concurrency)
             .Select(async i =>
@@ -417,23 +435,25 @@ public class StressTests
         while (valid && !concurrentQueue.IsEmpty)
         {
             concurrentQueue.TryDequeue(out var result);
-            if (result.entered)
+            if (result.Entered)
             {
-                if (entered.Contains(result.key))
+                if (entered.Contains(result.Key))
                 {
                     valid = false;
                     break;
                 }
-                entered.Add(result.key);
+
+                entered.Add(result.Key);
             }
             else
             {
-                if (!entered.Contains(result.key))
+                if (!entered.Contains(result.Key))
                 {
                     valid = false;
                     break;
                 }
-                entered.Remove(result.key);
+
+                entered.Remove(result.Key);
             }
         }
 
@@ -478,7 +498,11 @@ public class StressTests
     [Fact]
     public async Task Test2AtATime()
     {
-        using var locker = new AsyncKeyedLocker<object>(o => { o.MaxCount = 2; o.PoolSize = 0; });
+        using var locker = new AsyncKeyedLocker<object>(o =>
+            {
+                o.MaxCount = 2;
+                o.PoolSize = 0;
+            });
         await ConcurrencyAssertions.AllowsTwoAcquisitionsPerKeyAsync(async (key, token) => await locker.LockAsync(key, token));
     }
 
@@ -520,7 +544,11 @@ public class StressTests
     [Fact]
     public async Task Test2AtATimeGenerics()
     {
-        using var locker = new AsyncKeyedLocker<int>(o => { o.MaxCount = 2; o.PoolSize = 0; });
+        using var locker = new AsyncKeyedLocker<int>(o =>
+            {
+                o.MaxCount = 2;
+                o.PoolSize = 0;
+            });
         await ConcurrencyAssertions.AllowsTwoAcquisitionsPerKeyAsync(async (key, token) => await locker.LockAsync(key, token));
     }
 }

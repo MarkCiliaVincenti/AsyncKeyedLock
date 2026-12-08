@@ -1,3 +1,6 @@
+// Copyright (c) All contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
 using System.Collections;
 using AsyncKeyedLock.Tests.Helpers;
 using FluentAssertions;
@@ -31,7 +34,10 @@ public class OriginalTests
             using (asyncKeyedLocker.ConditionalLock("test123", isFirst))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * Factorial(number - 1, false);
             }
         }
@@ -49,7 +55,10 @@ public class OriginalTests
             using (await asyncKeyedLocker.ConditionalLockAsync("test123", isFirst))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * await Factorial(number - 1, false);
             }
         }
@@ -67,7 +76,10 @@ public class OriginalTests
             using (asyncKeyedLocker.ConditionalLock("test123", isFirst, new CancellationToken(false)))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * Factorial(number - 1, false);
             }
         }
@@ -85,7 +97,10 @@ public class OriginalTests
             using (await asyncKeyedLocker.ConditionalLockAsync("test123", isFirst, new CancellationToken(false)))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * await Factorial(number - 1, false);
             }
         }
@@ -103,7 +118,10 @@ public class OriginalTests
             using (asyncKeyedLocker.ConditionalLock("test123", isFirst, Timeout.Infinite))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * Factorial(number - 1, false);
             }
         }
@@ -121,7 +139,10 @@ public class OriginalTests
             using (await asyncKeyedLocker.ConditionalLockAsync("test123", isFirst, Timeout.Infinite))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * await Factorial(number - 1, false);
             }
         }
@@ -139,7 +160,10 @@ public class OriginalTests
             using (asyncKeyedLocker.ConditionalLock("test123", isFirst, TimeSpan.Zero))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * Factorial(number - 1, false);
             }
         }
@@ -157,7 +181,10 @@ public class OriginalTests
             using (await asyncKeyedLocker.ConditionalLockAsync("test123", isFirst, TimeSpan.Zero))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * await Factorial(number - 1, false);
             }
         }
@@ -175,7 +202,10 @@ public class OriginalTests
             using (asyncKeyedLocker.ConditionalLock("test123", isFirst, Timeout.Infinite, new CancellationToken(false)))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * Factorial(number - 1, false);
             }
         }
@@ -193,7 +223,10 @@ public class OriginalTests
             using (await asyncKeyedLocker.ConditionalLockAsync("test123", isFirst, Timeout.Infinite, new CancellationToken(false)))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * await Factorial(number - 1, false);
             }
         }
@@ -211,7 +244,10 @@ public class OriginalTests
             using (asyncKeyedLocker.ConditionalLock("test123", isFirst, TimeSpan.Zero, new CancellationToken(false)))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * Factorial(number - 1, false);
             }
         }
@@ -229,7 +265,10 @@ public class OriginalTests
             using (await asyncKeyedLocker.ConditionalLockAsync("test123", isFirst, TimeSpan.Zero, new CancellationToken(false)))
             {
                 if (number == 0)
+                {
                     return 1;
+                }
+
                 return number * await Factorial(number - 1, false);
             }
         }
@@ -376,6 +415,7 @@ public class OriginalTests
             Assert.True(myLock.EnteredSemaphore);
             Assert.True(stripedAsyncKeyedLocker.IsInUse("test"));
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -388,6 +428,7 @@ public class OriginalTests
             Assert.NotNull(myLock);
             Assert.True(stripedAsyncKeyedLocker.IsInUse("test"));
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -404,6 +445,7 @@ public class OriginalTests
             stripedAsyncKeyedLocker.Lock("test", TimeSpan.Zero, out entered);
             Assert.False(entered);
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -420,6 +462,7 @@ public class OriginalTests
             entered = stripedAsyncKeyedLocker.LockOrNull("test", TimeSpan.Zero);
             Assert.Null(entered);
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -433,8 +476,10 @@ public class OriginalTests
             {
                 Assert.False(myLock.EnteredSemaphore);
             }
+
             Assert.True(stripedAsyncKeyedLocker.IsInUse("test"));
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -448,8 +493,10 @@ public class OriginalTests
             {
                 Assert.Null(myLock);
             }
+
             Assert.True(stripedAsyncKeyedLocker.IsInUse("test"));
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -463,8 +510,10 @@ public class OriginalTests
             {
                 Assert.False(entered);
             }
+
             Assert.True(stripedAsyncKeyedLocker.IsInUse("test"));
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -478,8 +527,10 @@ public class OriginalTests
             {
                 Assert.Null(result);
             }
+
             Assert.True(stripedAsyncKeyedLocker.IsInUse("test"));
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -492,6 +543,7 @@ public class OriginalTests
             Assert.True(entered);
             Assert.True(stripedAsyncKeyedLocker.IsInUse("test"));
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -504,6 +556,7 @@ public class OriginalTests
             Assert.NotNull(result);
             Assert.True(stripedAsyncKeyedLocker.IsInUse("test"));
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -516,6 +569,7 @@ public class OriginalTests
             Assert.True(entered);
             Assert.True(stripedAsyncKeyedLocker.IsInUse("test"));
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -528,6 +582,7 @@ public class OriginalTests
             Assert.NotNull(result);
             Assert.True(stripedAsyncKeyedLocker.IsInUse("test"));
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -541,8 +596,10 @@ public class OriginalTests
             {
                 Assert.False(myLock.EnteredSemaphore);
             }
+
             Assert.True(stripedAsyncKeyedLocker.IsInUse("test"));
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -556,8 +613,10 @@ public class OriginalTests
             {
                 Assert.Null(myLock);
             }
+
             Assert.True(stripedAsyncKeyedLocker.IsInUse("test"));
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -570,6 +629,7 @@ public class OriginalTests
             Assert.True(entered);
             Assert.True(stripedAsyncKeyedLocker.IsInUse("test"));
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -582,6 +642,7 @@ public class OriginalTests
             Assert.NotNull(result);
             Assert.True(stripedAsyncKeyedLocker.IsInUse("test"));
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -598,6 +659,7 @@ public class OriginalTests
             stripedAsyncKeyedLocker.Lock("test", TimeSpan.Zero, new CancellationToken(false), out entered);
             Assert.False(entered);
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -614,6 +676,7 @@ public class OriginalTests
             entered = stripedAsyncKeyedLocker.LockOrNull("test", TimeSpan.Zero, new CancellationToken(false));
             Assert.Null(entered);
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -650,6 +713,7 @@ public class OriginalTests
             Assert.True(entered);
             Assert.True(stripedAsyncKeyedLocker.IsInUse("test"));
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -662,6 +726,7 @@ public class OriginalTests
             Assert.NotNull(result);
             Assert.True(stripedAsyncKeyedLocker.IsInUse("test"));
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -674,6 +739,7 @@ public class OriginalTests
             Assert.True(entered);
             Assert.True(stripedAsyncKeyedLocker.IsInUse("test"));
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -686,6 +752,7 @@ public class OriginalTests
             Assert.NotNull(result);
             Assert.True(stripedAsyncKeyedLocker.IsInUse("test"));
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -724,6 +791,7 @@ public class OriginalTests
             Assert.False(stripedAsyncKeyedLocker.TryLock("test", () => { }, 0, CancellationToken.None));
             Assert.False(stripedAsyncKeyedLocker.TryLock("test", () => { }, TimeSpan.Zero, CancellationToken.None));
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 
@@ -738,6 +806,7 @@ public class OriginalTests
             Assert.False(stripedAsyncKeyedLocker.TryLock("test", () => { }, 0, CancellationToken.None));
             Assert.False(stripedAsyncKeyedLocker.TryLock("test", () => { }, TimeSpan.Zero, CancellationToken.None));
         }
+
         Assert.False(stripedAsyncKeyedLocker.IsInUse("test"));
     }
 

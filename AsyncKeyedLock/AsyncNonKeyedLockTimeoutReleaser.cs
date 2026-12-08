@@ -1,4 +1,4 @@
-// Copyright (c) All contributors.
+// Copyright (c) All contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
@@ -16,12 +16,6 @@ namespace AsyncKeyedLock;
 public readonly struct AsyncNonKeyedLockTimeoutReleaser : IDisposable
 {
     private readonly bool _enteredSemaphore;
-
-    /// <summary>
-    /// True if the timeout was reached, false if not.
-    /// </summary>
-    public readonly bool EnteredSemaphore => _enteredSemaphore;
-
     private readonly AsyncNonKeyedLocker _locker;
 
     internal AsyncNonKeyedLockTimeoutReleaser(AsyncNonKeyedLocker locker, bool enteredSemaphore)
@@ -29,6 +23,11 @@ public readonly struct AsyncNonKeyedLockTimeoutReleaser : IDisposable
         _locker = locker;
         _enteredSemaphore = enteredSemaphore;
     }
+
+    /// <summary>
+    /// Gets a value indicating whether true if the timeout was reached, false if not.
+    /// </summary>
+    public readonly bool EnteredSemaphore => _enteredSemaphore;
 
     /// <summary>
     /// Releases the <see cref="SemaphoreSlim"/> object once, depending on whether or not the semaphore was entered.
@@ -39,6 +38,6 @@ public readonly struct AsyncNonKeyedLockTimeoutReleaser : IDisposable
         if (_enteredSemaphore)
         {
             _locker._semaphoreSlim.Release();
-        }            
+        }
     }
 }

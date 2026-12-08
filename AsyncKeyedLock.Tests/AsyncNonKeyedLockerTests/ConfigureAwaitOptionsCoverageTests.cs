@@ -1,3 +1,6 @@
+// Copyright (c) All contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
 using FluentAssertions;
 using Xunit;
 
@@ -10,8 +13,13 @@ public class ConfigureAwaitOptionsCoverageTests
     {
         using var locker = new AsyncNonKeyedLocker();
 
-        using (await locker.LockAsync(ConfigureAwaitOptions.None)) { }
-        using (await locker.LockAsync(CancellationToken.None, ConfigureAwaitOptions.None)) { }
+        using (await locker.LockAsync(ConfigureAwaitOptions.None))
+        {
+        }
+
+        using (await locker.LockAsync(CancellationToken.None, ConfigureAwaitOptions.None))
+        {
+        }
 
         using (var timeout = await locker.LockAsync(0, ConfigureAwaitOptions.None))
         {
@@ -53,24 +61,41 @@ public class ConfigureAwaitOptionsCoverageTests
         using var locker = new AsyncNonKeyedLocker();
 
         (await locker.ConditionalLockAsync(false, ConfigureAwaitOptions.None)).Should().BeNull();
-        using (await locker.ConditionalLockAsync(true, ConfigureAwaitOptions.None)) { }
+        using (await locker.ConditionalLockAsync(true, ConfigureAwaitOptions.None))
+        {
+        }
+
         (await locker.ConditionalLockAsync(false, CancellationToken.None, ConfigureAwaitOptions.None)).Should().BeNull();
-        using (await locker.ConditionalLockAsync(true, CancellationToken.None, ConfigureAwaitOptions.None)) { }
+        using (await locker.ConditionalLockAsync(true, CancellationToken.None, ConfigureAwaitOptions.None))
+        {
+        }
+
         (await locker.ConditionalLockAsync(false, 0, ConfigureAwaitOptions.None)).Should().BeNull();
-        using (await locker.ConditionalLockAsync(true, 0, ConfigureAwaitOptions.None)) { }
+        using (await locker.ConditionalLockAsync(true, 0, ConfigureAwaitOptions.None))
+        {
+        }
+
         (await locker.ConditionalLockAsync(false, TimeSpan.Zero, ConfigureAwaitOptions.None)).Should().BeNull();
-        using (await locker.ConditionalLockAsync(true, TimeSpan.Zero, ConfigureAwaitOptions.None)) { }
+        using (await locker.ConditionalLockAsync(true, TimeSpan.Zero, ConfigureAwaitOptions.None))
+        {
+        }
+
         (await locker.ConditionalLockAsync(false, 0, CancellationToken.None, ConfigureAwaitOptions.None)).Should().BeNull();
-        using (await locker.ConditionalLockAsync(true, 0, CancellationToken.None, ConfigureAwaitOptions.None)) { }
+        using (await locker.ConditionalLockAsync(true, 0, CancellationToken.None, ConfigureAwaitOptions.None))
+        {
+        }
+
         (await locker.ConditionalLockAsync(false, TimeSpan.Zero, CancellationToken.None, ConfigureAwaitOptions.None)).Should().BeNull();
-        using (await locker.ConditionalLockAsync(true, TimeSpan.Zero, CancellationToken.None, ConfigureAwaitOptions.None)) { }
+        using (await locker.ConditionalLockAsync(true, TimeSpan.Zero, CancellationToken.None, ConfigureAwaitOptions.None))
+        {
+        }
     }
 
     [Fact]
     public async Task TimedOverloadsReturnNullWhenLockIsHeld()
     {
         using var locker = new AsyncNonKeyedLocker();
-        const ConfigureAwaitOptions options = ConfigureAwaitOptions.None;
+        const ConfigureAwaitOptions Options = ConfigureAwaitOptions.None;
         var token = CancellationToken.None;
 
         using (await locker.LockAsync())
@@ -79,22 +104,23 @@ public class ConfigureAwaitOptionsCoverageTests
             Assert.Null(await locker.LockOrNullAsync(TimeSpan.Zero));
             Assert.Null(await locker.LockOrNullAsync(0, token));
             Assert.Null(await locker.LockOrNullAsync(TimeSpan.Zero, token));
-            Assert.Null(await locker.LockOrNullAsync(0, options));
-            Assert.Null(await locker.LockOrNullAsync(TimeSpan.Zero, options));
-            Assert.Null(await locker.LockOrNullAsync(0, token, options));
-            Assert.Null(await locker.LockOrNullAsync(TimeSpan.Zero, token, options));
+            Assert.Null(await locker.LockOrNullAsync(0, Options));
+            Assert.Null(await locker.LockOrNullAsync(TimeSpan.Zero, Options));
+            Assert.Null(await locker.LockOrNullAsync(0, token, Options));
+            Assert.Null(await locker.LockOrNullAsync(TimeSpan.Zero, token, Options));
 
-            Assert.Null(await locker.ConditionalLockAsync(true, 0, options));
-            Assert.Null(await locker.ConditionalLockAsync(true, TimeSpan.Zero, options));
-            Assert.Null(await locker.ConditionalLockAsync(true, 0, token, options));
-            Assert.Null(await locker.ConditionalLockAsync(true, TimeSpan.Zero, token, options));
+            Assert.Null(await locker.ConditionalLockAsync(true, 0, Options));
+            Assert.Null(await locker.ConditionalLockAsync(true, TimeSpan.Zero, Options));
+            Assert.Null(await locker.ConditionalLockAsync(true, 0, token, Options));
+            Assert.Null(await locker.ConditionalLockAsync(true, TimeSpan.Zero, token, Options));
         }
 
-        using (var acquired = await locker.LockOrNullAsync(0, token, options))
+        using (var acquired = await locker.LockOrNullAsync(0, token, Options))
         {
             Assert.NotNull(acquired);
         }
-        using (var acquired = await locker.LockOrNullAsync(TimeSpan.Zero, token, options))
+
+        using (var acquired = await locker.LockOrNullAsync(TimeSpan.Zero, token, Options))
         {
             Assert.NotNull(acquired);
         }

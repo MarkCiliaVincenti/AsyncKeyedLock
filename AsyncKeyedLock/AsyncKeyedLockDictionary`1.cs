@@ -1,4 +1,4 @@
-// Copyright (c) All contributors.
+// Copyright (c) All contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
@@ -9,65 +9,88 @@ using System.Threading;
 
 namespace AsyncKeyedLock;
 
-internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey, AsyncKeyedLockReleaser<TKey>>, IDisposable where TKey : notnull
+internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey, AsyncKeyedLockReleaser<TKey>>, IDisposable
+    where TKey : notnull
 {
+#pragma warning disable SA1401 // Fields should be private
     internal readonly AsyncKeyedLockPool<TKey>? _pool;
     internal readonly IEqualityComparer<TKey> _keyComparer;
     internal readonly bool _compareOutsideLock;
+#pragma warning restore SA1401 // Fields should be private
 
-    public AsyncKeyedLockDictionary(AsyncKeyedLockOptions options) : base()
+    public AsyncKeyedLockDictionary(AsyncKeyedLockOptions options)
     {
-        if (options.MaxCount < 1) throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
+        if (options.MaxCount < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
+        }
 
         _keyComparer = GetKeyComparer(null, out _compareOutsideLock);
         MaxCount = options.MaxCount;
-        if (options.PoolSize > 0)
+        if (options.PoolSize <= 0)
         {
-            PoolingEnabled = true;
-            _pool = new AsyncKeyedLockPool<TKey>(this, options.PoolSize, options.PoolInitialFill);
+            return;
         }
+
+        PoolingEnabled = true;
+        _pool = new AsyncKeyedLockPool<TKey>(this, options.PoolSize, options.PoolInitialFill);
     }
 
     public AsyncKeyedLockDictionary(AsyncKeyedLockOptions options, IEqualityComparer<TKey> comparer) : base(comparer)
     {
-        if (options.MaxCount < 1) throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
+        if (options.MaxCount < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
+        }
 
         _keyComparer = GetKeyComparer(comparer, out _compareOutsideLock);
         MaxCount = options.MaxCount;
-        if (options.PoolSize > 0)
+        if (options.PoolSize <= 0)
         {
-            PoolingEnabled = true;
-            _pool = new AsyncKeyedLockPool<TKey>(this, options.PoolSize, options.PoolInitialFill);
+            return;
         }
+
+        PoolingEnabled = true;
+        _pool = new AsyncKeyedLockPool<TKey>(this, options.PoolSize, options.PoolInitialFill);
     }
 
     public AsyncKeyedLockDictionary(AsyncKeyedLockOptions options, int concurrencyLevel, int capacity) : base(concurrencyLevel, capacity)
     {
-        if (options.MaxCount < 1) throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
+        if (options.MaxCount < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
+        }
 
         _keyComparer = GetKeyComparer(null, out _compareOutsideLock);
         MaxCount = options.MaxCount;
-        if (options.PoolSize > 0)
+        if (options.PoolSize <= 0)
         {
-            PoolingEnabled = true;
-            _pool = new AsyncKeyedLockPool<TKey>(this, options.PoolSize, options.PoolInitialFill);
+            return;
         }
+
+        PoolingEnabled = true;
+        _pool = new AsyncKeyedLockPool<TKey>(this, options.PoolSize, options.PoolInitialFill);
     }
 
     public AsyncKeyedLockDictionary(AsyncKeyedLockOptions options, int concurrencyLevel, int capacity, IEqualityComparer<TKey> comparer) : base(concurrencyLevel, capacity, comparer)
     {
-        if (options.MaxCount < 1) throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
+        if (options.MaxCount < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
+        }
 
         _keyComparer = GetKeyComparer(comparer, out _compareOutsideLock);
         MaxCount = options.MaxCount;
-        if (options.PoolSize > 0)
+        if (options.PoolSize <= 0)
         {
-            PoolingEnabled = true;
-            _pool = new AsyncKeyedLockPool<TKey>(this, options.PoolSize, options.PoolInitialFill);
+            return;
         }
+
+        PoolingEnabled = true;
+        _pool = new AsyncKeyedLockPool<TKey>(this, options.PoolSize, options.PoolInitialFill);
     }
 
-    public int MaxCount { get; private set; } = 1;
+    public int MaxCount { get; private set; }
     public bool PoolingEnabled { get; internal set; }
 
     private static IEqualityComparer<TKey> GetKeyComparer(IEqualityComparer<TKey>? comparer, out bool compareOutsideLock)
@@ -110,6 +133,7 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
                     releaserToAdd.IsNotInUse = false;
                     return releaser;
                 }
+
                 if (releaser.TryIncrement(key))
                 {
                     releaserToAdd.IsNotInUse = true;
@@ -188,6 +212,7 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
             --releaser.ReferenceCount;
             Monitor.Exit(releaser);
         }
+
         releaser.SemaphoreSlim.Release();
     }
 
@@ -215,6 +240,7 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
                 _pool!.PutObject(releaser);
                 return;
             }
+
             --releaser.ReferenceCount;
 #if NET9_0_OR_GREATER
             releaser.Lock.Exit();
@@ -233,12 +259,13 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
                 Monitor.Exit(releaser);
                 return;
             }
+
             --releaser.ReferenceCount;
             Monitor.Exit(releaser);
         }
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "<Pending>")]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Best effort")]
     public void Dispose()
     {
         foreach (var semaphore in Values)
@@ -249,6 +276,7 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
             }
             catch { } // do nothing
         }
+
         Clear();
         if (PoolingEnabled)
         {

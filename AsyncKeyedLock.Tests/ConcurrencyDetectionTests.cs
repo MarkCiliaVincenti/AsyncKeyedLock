@@ -1,3 +1,6 @@
+// Copyright (c) All contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
 using Xunit;
 using Xunit.Abstractions;
 
@@ -7,18 +10,14 @@ namespace AsyncKeyedLock.Tests;
 /// Simplified test to detect concurrency bugs in AsyncKeyedLocker.
 /// Tests whether multiple threads can simultaneously enter a critical section protected by the same lock.
 /// </summary>
-public class ConcurrencyDetectionTests
+/// <param name="output">The <see cref="ITestOutputHelper"/> instance for logging test output.</param>
+public class ConcurrencyDetectionTests(ITestOutputHelper output)
 {
-    private readonly ITestOutputHelper _output;
-
-    public ConcurrencyDetectionTests(ITestOutputHelper output)
-    {
-        _output = output;
-    }
     /// <summary>
     /// Test AsyncKeyedLocker with pooling enabled (default) using async API.
     /// This should show the concurrency bug.
     /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous unit test.</returns>
     [Fact]
     public Task DetectConcurrency_WithPooling() =>
         RunConcurrencyTest(
@@ -31,6 +30,7 @@ public class ConcurrencyDetectionTests
     /// Test AsyncKeyedLocker with pooling disabled.
     /// This should NOT show the concurrency bug.
     /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous unit test.</returns>
     [Fact]
     public Task DetectConcurrency_WithoutPooling() =>
         RunConcurrencyTest(
@@ -43,17 +43,23 @@ public class ConcurrencyDetectionTests
     /// Synchronous version test with pooling enabled.
     /// Tests LockOrNull (non-async) method.
     /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous unit test.</returns>
     [Fact]
     public Task DetectConcurrency_Synchronous_WithPooling() =>
         RunConcurrencyTest(
             poolingEnabled: true,
             taskCount: 50,
             iterationsPerTask: 10000,
-            workload: () => { Thread.SpinWait(100); return Task.CompletedTask; });
+            workload: () =>
+            {
+                Thread.SpinWait(100);
+                return Task.CompletedTask;
+            });
 
     /// <summary>
     /// Test with longer-held locks to increase chance of detecting race conditions.
     /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous unit test.</returns>
     [Fact]
     public Task DetectConcurrency_LongerLocks_WithPooling() =>
         RunConcurrencyTest(
@@ -69,11 +75,11 @@ public class ConcurrencyDetectionTests
         Func<Task> workload)
     {
         var lockKey = Guid.NewGuid();
-        var locker = poolingEnabled
+        using var locker = poolingEnabled
             ? new AsyncKeyedLocker<Guid>()
             : new AsyncKeyedLocker<Guid>(options => options.PoolSize = 0);
 
-        var metrics = new ConcurrencyMetrics(_output);
+        var metrics = new ConcurrencyMetrics(output);
 
         var tasks = Enumerable.Range(0, taskCount).Select(async _ =>
         {
@@ -98,18 +104,13 @@ public class ConcurrencyDetectionTests
         metrics.AssertExclusiveAccess();
     }
 
-    private class ConcurrencyMetrics
+    private class ConcurrencyMetrics(ITestOutputHelper output)
     {
-        private readonly ITestOutputHelper _output;
+        private readonly ITestOutputHelper _output = output;
         private int _concurrencyDetector;
         private int _maxConcurrentAccess;
         private int _totalIterations;
         private int _concurrencyViolations;
-
-        public ConcurrencyMetrics(ITestOutputHelper output)
-        {
-            _output = output;
-        }
 
         public void EnterCriticalSection(int iteration)
         {
@@ -152,7 +153,10 @@ public class ConcurrencyDetectionTests
             do
             {
                 currentMax = _maxConcurrentAccess;
-                if (currentCount <= currentMax) break;
+                if (currentCount <= currentMax)
+                {
+                    break;
+                }
             } while (Interlocked.CompareExchange(ref _maxConcurrentAccess, currentCount, currentMax) != currentMax);
         }
     }

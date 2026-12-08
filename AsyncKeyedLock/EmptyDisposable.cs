@@ -1,4 +1,4 @@
-// Copyright (c) All contributors.
+// Copyright (c) All contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
@@ -11,7 +11,7 @@ namespace AsyncKeyedLock;
 public sealed class EmptyDisposable : IDisposable
 {
     /// <summary>
-    /// Dispose but in reality do nothing
+    /// Dispose but in reality do nothing.
     /// </summary>
     public void Dispose()
     {

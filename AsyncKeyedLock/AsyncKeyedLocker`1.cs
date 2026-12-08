@@ -1,4 +1,4 @@
-// Copyright (c) All contributors.
+// Copyright (c) All contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
@@ -12,21 +12,15 @@ namespace AsyncKeyedLock;
 /// <summary>
 /// Represents a thread-safe keyed locker that allows you to lock based on a key (keyed semaphores), only allowing a specified number of concurrent threads that share the same key.
 /// </summary>
-public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
+/// <typeparam name="TKey">The type of key used to identify a lock.</typeparam>
+public sealed class AsyncKeyedLocker<TKey> : IDisposable
+    where TKey : notnull
 {
     private bool _disposed;
 
+#pragma warning disable SA1401 // Fields should be private
     internal readonly AsyncKeyedLockDictionary<TKey> _dictionary;
-
-    /// <summary>
-    /// Read-only index of objects held by <see cref="AsyncKeyedLocker{TKey}"/>.
-    /// </summary>
-    public IReadOnlyDictionary<TKey, AsyncKeyedLockReleaser<TKey>> Index => _dictionary;
-
-    /// <summary>
-    /// The maximum number of requests for the semaphore that can be granted concurrently. Defaults to 1.
-    /// </summary>
-    public int MaxCount => _dictionary.MaxCount;
+#pragma warning restore SA1401 // Fields should be private
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AsyncKeyedLocker{TKey}" /> class, sets the <see cref="SemaphoreSlim"/> initial count to 1, has the default concurrency level, has the default initial capacity, and uses the default comparer for the key type.
@@ -219,7 +213,17 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
     }
 
     /// <summary>
-    /// Provider for <see cref="AsyncKeyedLockReleaser{TKey}"/>
+    /// Gets a read-only index of objects held by <see cref="AsyncKeyedLocker{TKey}"/>.
+    /// </summary>
+    public IReadOnlyDictionary<TKey, AsyncKeyedLockReleaser<TKey>> Index => _dictionary;
+
+    /// <summary>
+    /// Gets the maximum number of requests for the semaphore that can be granted concurrently. Defaults to 1.
+    /// </summary>
+    public int MaxCount => _dictionary.MaxCount;
+
+    /// <summary>
+    /// Provider for <see cref="AsyncKeyedLockReleaser{TKey}"/>.
     /// </summary>
     /// <param name="key">The key for which a releaser should be obtained.</param>
     /// <returns>A created or retrieved <see cref="AsyncKeyedLockReleaser{TKey}"/>.</returns>
@@ -227,6 +231,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
     public AsyncKeyedLockReleaser<TKey> GetOrAdd(TKey key) => _dictionary.GetOrAdd(key);
 
     #region Synchronous
+
     /// <summary>
     /// Synchronously lock based on a key.
     /// </summary>
@@ -257,6 +262,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             throw;
         }
+
         return releaser;
     }
 
@@ -277,6 +283,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
             releaser.SemaphoreSlim.Wait();
             return releaser;
         }
+
         entered = releaser.SemaphoreSlim.Wait(millisecondsTimeout);
         return new AsyncKeyedLockTimeoutReleaser<TKey>(entered, releaser);
     }
@@ -298,6 +305,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
             releaser.SemaphoreSlim.Wait();
             return releaser;
         }
+
         entered = releaser.SemaphoreSlim.Wait(timeout);
         return new AsyncKeyedLockTimeoutReleaser<TKey>(entered, releaser);
     }
@@ -322,6 +330,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
                 releaser.SemaphoreSlim.Wait(cancellationToken);
                 return releaser;
             }
+
             entered = releaser.SemaphoreSlim.Wait(millisecondsTimeout, cancellationToken);
             return new AsyncKeyedLockTimeoutReleaser<TKey>(entered, releaser);
         }
@@ -353,6 +362,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
                 releaser.SemaphoreSlim.Wait(cancellationToken);
                 return releaser;
             }
+
             entered = releaser.SemaphoreSlim.Wait(timeout, cancellationToken);
             return new AsyncKeyedLockTimeoutReleaser<TKey>(entered, releaser);
         }
@@ -377,6 +387,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             return releaser;
         }
+
         _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
         return null;
     }
@@ -394,6 +405,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             return releaser;
         }
+
         _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
         return null;
     }
@@ -414,6 +426,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
             {
                 return releaser;
             }
+
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             return null;
         }
@@ -440,6 +453,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
             {
                 return releaser;
             }
+
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             return null;
         }
@@ -452,6 +466,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
     #endregion Synchronous
 
     #region SynchronousTry
+
     /// <summary>
     /// Synchronously lock based on a key, setting a limit for the number of milliseconds to wait, and if not timed out, scynchronously execute an action and release.
     /// </summary>
@@ -479,6 +494,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             _dictionary.Release(releaser);
         }
+
         return true;
     }
 
@@ -509,6 +525,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             _dictionary.Release(releaser);
         }
+
         return true;
     }
 
@@ -548,6 +565,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             _dictionary.Release(releaser);
         }
+
         return true;
     }
 
@@ -587,11 +605,13 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             _dictionary.Release(releaser);
         }
+
         return true;
     }
     #endregion SynchronousTry
 
     #region AsynchronousTry
+
     /// <summary>
     /// Asynchronously lock based on a key, setting a limit for the number of milliseconds to wait, and if not timed out, scynchronously execute an action and release.
     /// </summary>
@@ -620,6 +640,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             _dictionary.Release(releaser);
         }
+
         return true;
     }
 
@@ -651,6 +672,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             _dictionary.Release(releaser);
         }
+
         return true;
     }
 
@@ -682,6 +704,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             _dictionary.Release(releaser);
         }
+
         return true;
     }
 
@@ -713,6 +736,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             _dictionary.Release(releaser);
         }
+
         return true;
     }
 
@@ -753,6 +777,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             _dictionary.Release(releaser);
         }
+
         return true;
     }
 
@@ -793,6 +818,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             _dictionary.Release(releaser);
         }
+
         return true;
     }
 
@@ -833,6 +859,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             _dictionary.Release(releaser);
         }
+
         return true;
     }
 
@@ -873,6 +900,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             _dictionary.Release(releaser);
         }
+
         return true;
     }
     #endregion AsynchronousTry
@@ -908,6 +936,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             _dictionary.Release(releaser);
         }
+
         return true;
     }
 
@@ -939,6 +968,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             _dictionary.Release(releaser);
         }
+
         return true;
     }
 
@@ -970,6 +1000,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             _dictionary.Release(releaser);
         }
+
         return true;
     }
 
@@ -1001,6 +1032,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             _dictionary.Release(releaser);
         }
+
         return true;
     }
 
@@ -1041,6 +1073,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             _dictionary.Release(releaser);
         }
+
         return true;
     }
 
@@ -1081,6 +1114,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             _dictionary.Release(releaser);
         }
+
         return true;
     }
 
@@ -1121,6 +1155,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             _dictionary.Release(releaser);
         }
+
         return true;
     }
 
@@ -1161,6 +1196,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             _dictionary.Release(releaser);
         }
+
         return true;
     }
 #pragma warning restore CA1068 // CancellationToken parameters must come last
@@ -1168,6 +1204,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
     #endregion AsynchronousTryNet8.0
 
     #region Asynchronous
+
     /// <summary>
     /// Asynchronously lock based on a key.
     /// </summary>
@@ -1200,6 +1237,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             throw;
         }
+
         return releaser;
     }
 
@@ -1291,6 +1329,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             return releaser;
         }
+
         _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
         return null;
     }
@@ -1309,6 +1348,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             return releaser;
         }
+
         _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
         return null;
     }
@@ -1330,8 +1370,9 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
             {
                 return releaser;
             }
+
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-            return null;                
+            return null;
         }
         catch (OperationCanceledException)
         {
@@ -1357,6 +1398,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
             {
                 return releaser;
             }
+
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             return null;
         }
@@ -1403,6 +1445,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             throw;
         }
+
         return releaser;
     }
 
@@ -1494,6 +1537,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             return releaser;
         }
+
         _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
         return null;
     }
@@ -1512,6 +1556,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             return releaser;
         }
+
         _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
         return null;
     }
@@ -1533,8 +1578,9 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
             {
                 return releaser;
             }
+
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-            return null;                
+            return null;
         }
         catch (OperationCanceledException)
         {
@@ -1560,6 +1606,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
             {
                 return releaser;
             }
+
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             return null;
         }
@@ -1574,6 +1621,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
     #endregion AsynchronousNet8.0
 
     #region ConditionalSynchronous
+
     /// <summary>
     /// Synchronously lock based on a key. If the condition is false, it enters without locking.
     /// </summary>
@@ -1586,6 +1634,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             return Lock(key);
         }
+
         return null;
     }
 
@@ -1602,6 +1651,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             return Lock(key, cancellationToken);
         }
+
         return null;
     }
 
@@ -1618,6 +1668,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             return LockOrNull(key, millisecondsTimeout);
         }
+
         return null;
     }
 
@@ -1634,6 +1685,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             return LockOrNull(key, timeout);
         }
+
         return null;
     }
 
@@ -1651,6 +1703,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             return LockOrNull(key, millisecondsTimeout, cancellationToken);
         }
+
         return null;
     }
 
@@ -1668,11 +1721,13 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             return LockOrNull(key, timeout, cancellationToken);
         }
+
         return null;
     }
     #endregion ConditionalSynchronous
 
     #region ConditionalAsynchronous
+
     /// <summary>
     /// Asynchronously lock based on a key. If the condition is false, it enters without locking.
     /// </summary>
@@ -1686,6 +1741,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             return await LockAsync(key, continueOnCapturedContext).ConfigureAwait(continueOnCapturedContext);
         }
+
         return null;
     }
 
@@ -1703,6 +1759,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             return await LockAsync(key, cancellationToken, continueOnCapturedContext).ConfigureAwait(continueOnCapturedContext);
         }
+
         return null;
     }
 
@@ -1720,6 +1777,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             return await LockOrNullAsync(key, millisecondsTimeout, continueOnCapturedContext).ConfigureAwait(continueOnCapturedContext);
         }
+
         return null;
     }
 
@@ -1737,6 +1795,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             return await LockOrNullAsync(key, timeout, continueOnCapturedContext).ConfigureAwait(continueOnCapturedContext);
         }
+
         return null;
     }
 
@@ -1755,6 +1814,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             return await LockOrNullAsync(key, millisecondsTimeout, cancellationToken, continueOnCapturedContext).ConfigureAwait(continueOnCapturedContext);
         }
+
         return null;
     }
 
@@ -1773,6 +1833,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             return await LockOrNullAsync(key, timeout, cancellationToken, continueOnCapturedContext).ConfigureAwait(continueOnCapturedContext);
         }
+
         return null;
     }
     #endregion ConditionalAsynchronous
@@ -1795,6 +1856,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
             await releaser.SemaphoreSlim.WaitAsync().ConfigureAwait(configureAwaitOptions);
             return releaser;
         }
+
         return null;
     }
 
@@ -1820,8 +1882,10 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
                 _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
                 throw;
             }
+
             return releaser;
         }
+
         return null;
     }
 
@@ -1842,9 +1906,11 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
             {
                 return releaser;
             }
+
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             return null;
         }
+
         return null;
     }
 
@@ -1865,9 +1931,11 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
             {
                 return releaser;
             }
+
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             return null;
         }
+
         return null;
     }
 
@@ -1891,6 +1959,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
                 {
                     return releaser;
                 }
+
                 _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
                 return null;
             }
@@ -1900,6 +1969,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
                 throw;
             }
         }
+
         return null;
     }
 
@@ -1923,6 +1993,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
                 {
                     return releaser;
                 }
+
                 _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
                 return null;
             }
@@ -1932,6 +2003,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
                 throw;
             }
         }
+
         return null;
     }
 #pragma warning restore CA1068 // CancellationToken parameters must come last
@@ -1976,6 +2048,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
                 Monitor.Exit(result);
 #endif
             }
+
             return (!typeof(TKey).IsValueType && ReferenceEquals(currentKey, key)) ||
                 _dictionary.KeysEqual(currentKey, key);
         }
@@ -1987,8 +2060,10 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
                 Monitor.Exit(result);
                 return false;
             }
+
             Monitor.Exit(result);
         }
+
         return true;
     }
 
@@ -2013,6 +2088,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
         {
             return releaser.ReferenceCount;
         }
+
         return 0;
     }
 

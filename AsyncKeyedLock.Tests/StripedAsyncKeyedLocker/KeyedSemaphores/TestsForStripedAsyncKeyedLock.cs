@@ -1,3 +1,6 @@
+// Copyright (c) All contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
 using System.Collections.Concurrent;
 using System.Globalization;
 using FluentAssertions;
@@ -7,164 +10,16 @@ using Xunit.Abstractions;
 namespace AsyncKeyedLock.Tests.StripedAsyncKeyedLocker.KeyedSemaphores;
 
 /// <summary>
-/// Adapted from https://raw.githubusercontent.com/amoerie/keyed-semaphores/main/KeyedSemaphores.Tests/TestsForKeyedSemaphore.cs and https://raw.githubusercontent.com/amoerie/keyed-semaphores/main/KeyedSemaphores.Tests/TestsForKeyedSemaphoresCollection.cs
+/// Adapted from https://raw.githubusercontent.com/amoerie/keyed-semaphores/main/KeyedSemaphores.Tests/TestsForKeyedSemaphore.cs and https://raw.githubusercontent.com/amoerie/keyed-semaphores/main/KeyedSemaphores.Tests/TestsForKeyedSemaphoresCollection.cs.
 /// </summary>
+/// <param name="output">The test output helper.</param>
 [Collection("KeyedSemaphore Tests")]
 [CollectionDefinition("KeyedSemaphore Tests", DisableParallelization = false)]
 public class TestsForStripedAsyncKeyedLock(ITestOutputHelper output) : IDisposable
 {
     private readonly ITestOutputHelper _output = output ?? throw new ArgumentNullException(nameof(output));
     private readonly StripedAsyncKeyedLocker<string> _keyedLocker = new();
-    readonly TimeSpan _defaultSynchronousWaitDuration = TimeSpan.FromMilliseconds(10);
-
-    [Collection("KeyedSemaphore Tests")]
-    [CollectionDefinition("KeyedSemaphore Tests", DisableParallelization = false)]
-    public class Async(ITestOutputHelper output) : TestsForStripedAsyncKeyedLock(output)
-    {
-        [Theory]
-        [InlineData(100, 100, 3, 100)]
-        [InlineData(100, 10, 2, 10)]
-        [InlineData(100, 50, 3, 50)]
-        [InlineData(100, 1, 1, 1)]
-        public async Task ShouldApplyParallelismCorrectly(int numberOfThreads, int numberOfKeys, int minParallelism,
-            int maxParallelism)
-        {
-            // Arrange
-            var runningTasksIndex = new ConcurrentDictionary<int, int>();
-            var parallelismLock = new object();
-            var currentParallelism = 0;
-            var peakParallelism = 0;
-
-            var threads = Enumerable.Range(0, numberOfThreads)
-                .Select(i =>
-                    Task.Run(async () => await OccupyTheLockALittleBit(i % numberOfKeys)))
-                .ToList();
-
-            // Act + Assert
-            await Task.WhenAll(threads);
-
-            peakParallelism.Should().BeLessThanOrEqualTo(maxParallelism);
-            peakParallelism.Should().BeGreaterThanOrEqualTo(minParallelism);
-
-            _output.WriteLine("Peak parallelism was " + peakParallelism);
-
-            async Task OccupyTheLockALittleBit(int key)
-            {
-                using (await _keyedLocker.LockAsync(key.ToString(CultureInfo.InvariantCulture)))
-                {
-                    var incrementedCurrentParallelism = Interlocked.Increment(ref currentParallelism);
-
-                    lock (parallelismLock)
-                    {
-                        peakParallelism = Math.Max(incrementedCurrentParallelism, peakParallelism);
-                    }
-
-                    var currentTaskId = Task.CurrentId ?? -1;
-
-                    if (!runningTasksIndex.TryAdd(key, currentTaskId))
-                    {
-                        throw new InvalidOperationException(
-                            $"Task #{currentTaskId} acquired a lock using key ${key} but another thread is also still running using this key!");
-                    }
-
-                    const int Delay = 10;
-
-                    await Task.Delay(Delay);
-
-                    if (!runningTasksIndex.TryRemove(key, out var value))
-                    {
-                        throw new InvalidOperationException($"Task #{currentTaskId} has just finished " +
-                                                            $"but the running tasks index does not contain an entry for key {key}");
-                    }
-
-                    if (value != currentTaskId)
-                    {
-                        var ex = new InvalidOperationException($"Task #{currentTaskId} has just finished " +
-                                                               $"but the running threads index has linked task #{value} to key {key}!");
-
-                        throw ex;
-                    }
-
-                    Interlocked.Decrement(ref currentParallelism);
-                }
-            }
-        }
-    }
-
-    [Collection("KeyedSemaphore Tests")]
-    [CollectionDefinition("KeyedSemaphore Tests", DisableParallelization = false)]
-    public class Sync(ITestOutputHelper output) : TestsForStripedAsyncKeyedLock(output)
-    {
-        [Theory]
-        [InlineData(100, 100, 3, 100)]
-        [InlineData(100, 10, 2, 10)]
-        [InlineData(100, 50, 3, 50)]
-        [InlineData(100, 1, 1, 1)]
-        public void ShouldApplyParallelismCorrectly(int numberOfThreads, int numberOfKeys, int minParallelism,
-            int maxParallelism)
-        {
-            // Arrange
-            var currentParallelism = 0;
-            var peakParallelism = 0;
-            var parallelismLock = new object();
-            var runningThreadsIndex = new ConcurrentDictionary<int, int>();
-
-            var threads = Enumerable.Range(0, numberOfThreads)
-                .Select(i => new Thread(() => OccupyTheLockALittleBit(i % numberOfKeys)))
-                .ToList();
-
-            // Act
-            foreach (var thread in threads) thread.Start();
-
-            foreach (var thread in threads) thread.Join();
-
-            peakParallelism.Should().BeGreaterThanOrEqualTo(minParallelism);
-            peakParallelism.Should().BeLessThanOrEqualTo(maxParallelism);
-
-            _output.WriteLine("Peak parallelism was " + peakParallelism);
-
-            void OccupyTheLockALittleBit(int key)
-            {
-                using (_keyedLocker.Lock(key.ToString(CultureInfo.InvariantCulture)))
-                {
-                    var incrementedCurrentParallelism = Interlocked.Increment(ref currentParallelism);
-
-                    lock (parallelismLock)
-                    {
-                        peakParallelism = Math.Max(incrementedCurrentParallelism, peakParallelism);
-                    }
-
-                    var currentThreadId = Environment.CurrentManagedThreadId;
-
-                    if (!runningThreadsIndex.TryAdd(key, currentThreadId))
-                    {
-                        throw new InvalidOperationException(
-                            $"Thread #{currentThreadId} acquired a lock using key ${key} but another thread is also still running using this key!");
-                    }
-
-                    const int Delay = 10;
-
-                    Thread.Sleep(Delay);
-
-                    if (!runningThreadsIndex.TryRemove(key, out var value))
-                    {
-                        throw new InvalidOperationException($"Thread #{currentThreadId} has just finished " +
-                                                            $"but the running threads index does not contain an entry for key {key}");
-                    }
-
-                    if (value != currentThreadId)
-                    {
-                        var ex = new InvalidOperationException($"Thread #{currentThreadId} has just finished " +
-                                                               $"but the running threads index has linked thread #{value} to key {key}!");
-
-                        throw ex;
-                    }
-
-                    Interlocked.Decrement(ref currentParallelism);
-                }
-            }
-        }
-    }
+    private readonly TimeSpan _defaultSynchronousWaitDuration = TimeSpan.FromMilliseconds(10);
 
     [Fact]
     public async Task ThreeDifferentLocksShouldWork()
@@ -173,14 +28,14 @@ public class TestsForStripedAsyncKeyedLock(ITestOutputHelper output) : IDisposab
         using var keyedLocker = new StripedAsyncKeyedLocker<int>();
 
         // Act
-        using var _1 = await keyedLocker.LockAsync(1);
-        using var _2 = await keyedLocker.LockAsync(2);
-        using var _3 = await keyedLocker.LockAsync(3);
+        using var k1 = await keyedLocker.LockAsync(1);
+        using var k2 = await keyedLocker.LockAsync(2);
+        using var k3 = await keyedLocker.LockAsync(3);
 
         // Assert
-        _1.Should().NotBeNull();
-        _2.Should().NotBeNull();
-        _3.Should().NotBeNull();
+        k1.Should().NotBeNull();
+        k2.Should().NotBeNull();
+        k3.Should().NotBeNull();
     }
 
     [Fact]
@@ -292,8 +147,10 @@ public class TestsForStripedAsyncKeyedLock(ITestOutputHelper output) : IDisposab
 
                 var currentTaskId = Task.CurrentId ?? -1;
                 if (runningTasksIndex.TryGetValue(key, out var otherThread))
+                {
                     throw new InvalidOperationException($"Thread #{currentTaskId} acquired a lock using key ${key} " +
                                         $"but another thread #{otherThread} is also still running using this key!");
+                }
 
                 runningTasksIndex[key] = currentTaskId;
 
@@ -345,7 +202,6 @@ public class TestsForStripedAsyncKeyedLock(ITestOutputHelper output) : IDisposab
         maxParallelism.Should().Be(1);
         keyedLocker.IsInUse(1).Should().BeFalse();
 
-
         async Task OccupyTheLockALittleBit(int key)
         {
             var currentTaskId = Task.CurrentId ?? -1;
@@ -363,8 +219,10 @@ public class TestsForStripedAsyncKeyedLock(ITestOutputHelper output) : IDisposab
                 }
 
                 if (runningTasksIndex.TryGetValue(key, out var otherThread))
+                {
                     throw new InvalidOperationException($"Task [{currentTaskId,3}] has a lock for key ${key} " +
                                         $"but another task [{otherThread,3}] also has an active lock for this key!");
+                }
 
                 runningTasksIndex[key] = currentTaskId;
 
@@ -913,5 +771,158 @@ public class TestsForStripedAsyncKeyedLock(ITestOutputHelper output) : IDisposab
     {
         Dispose(true);
         GC.SuppressFinalize(this);
+    }
+
+    [Collection("KeyedSemaphore Tests")]
+    [CollectionDefinition("KeyedSemaphore Tests", DisableParallelization = false)]
+    public class Sync(ITestOutputHelper output) : TestsForStripedAsyncKeyedLock(output)
+    {
+        [Theory]
+        [InlineData(100, 100, 3, 100)]
+        [InlineData(100, 10, 2, 10)]
+        [InlineData(100, 50, 3, 50)]
+        [InlineData(100, 1, 1, 1)]
+        public void ShouldApplyParallelismCorrectly(int numberOfThreads, int numberOfKeys, int minParallelism, int maxParallelism)
+        {
+            // Arrange
+            var currentParallelism = 0;
+            var peakParallelism = 0;
+            var parallelismLock = new object();
+            var runningThreadsIndex = new ConcurrentDictionary<int, int>();
+
+            var threads = Enumerable.Range(0, numberOfThreads)
+                .Select(i => new Thread(() => OccupyTheLockALittleBit(i % numberOfKeys)))
+                .ToList();
+
+            // Act
+            foreach (var thread in threads)
+            {
+                thread.Start();
+            }
+
+            foreach (var thread in threads)
+            {
+                thread.Join();
+            }
+
+            peakParallelism.Should().BeGreaterThanOrEqualTo(minParallelism);
+            peakParallelism.Should().BeLessThanOrEqualTo(maxParallelism);
+
+            _output.WriteLine("Peak parallelism was " + peakParallelism);
+
+            void OccupyTheLockALittleBit(int key)
+            {
+                using (_keyedLocker.Lock(key.ToString(CultureInfo.InvariantCulture)))
+                {
+                    var incrementedCurrentParallelism = Interlocked.Increment(ref currentParallelism);
+
+                    lock (parallelismLock)
+                    {
+                        peakParallelism = Math.Max(incrementedCurrentParallelism, peakParallelism);
+                    }
+
+                    var currentThreadId = Environment.CurrentManagedThreadId;
+
+                    if (!runningThreadsIndex.TryAdd(key, currentThreadId))
+                    {
+                        throw new InvalidOperationException(
+                            $"Thread #{currentThreadId} acquired a lock using key ${key} but another thread is also still running using this key!");
+                    }
+
+                    const int Delay = 10;
+
+                    Thread.Sleep(Delay);
+
+                    if (!runningThreadsIndex.TryRemove(key, out var value))
+                    {
+                        throw new InvalidOperationException($"Thread #{currentThreadId} has just finished " +
+                                                            $"but the running threads index does not contain an entry for key {key}");
+                    }
+
+                    if (value != currentThreadId)
+                    {
+                        var ex = new InvalidOperationException($"Thread #{currentThreadId} has just finished " +
+                                                               $"but the running threads index has linked thread #{value} to key {key}!");
+
+                        throw ex;
+                    }
+
+                    Interlocked.Decrement(ref currentParallelism);
+                }
+            }
+        }
+    }
+
+    [Collection("KeyedSemaphore Tests")]
+    [CollectionDefinition("KeyedSemaphore Tests", DisableParallelization = false)]
+    public class Async(ITestOutputHelper output) : TestsForStripedAsyncKeyedLock(output)
+    {
+        [Theory]
+        [InlineData(100, 100, 3, 100)]
+        [InlineData(100, 10, 2, 10)]
+        [InlineData(100, 50, 3, 50)]
+        [InlineData(100, 1, 1, 1)]
+        public async Task ShouldApplyParallelismCorrectly(int numberOfThreads, int numberOfKeys, int minParallelism, int maxParallelism)
+        {
+            // Arrange
+            var runningTasksIndex = new ConcurrentDictionary<int, int>();
+            var parallelismLock = new object();
+            var currentParallelism = 0;
+            var peakParallelism = 0;
+
+            var threads = Enumerable.Range(0, numberOfThreads)
+                .Select(i =>
+                    Task.Run(async () => await OccupyTheLockALittleBit(i % numberOfKeys)))
+                .ToList();
+
+            // Act + Assert
+            await Task.WhenAll(threads);
+
+            peakParallelism.Should().BeLessThanOrEqualTo(maxParallelism);
+            peakParallelism.Should().BeGreaterThanOrEqualTo(minParallelism);
+
+            _output.WriteLine("Peak parallelism was " + peakParallelism);
+
+            async Task OccupyTheLockALittleBit(int key)
+            {
+                using (await _keyedLocker.LockAsync(key.ToString(CultureInfo.InvariantCulture)))
+                {
+                    var incrementedCurrentParallelism = Interlocked.Increment(ref currentParallelism);
+
+                    lock (parallelismLock)
+                    {
+                        peakParallelism = Math.Max(incrementedCurrentParallelism, peakParallelism);
+                    }
+
+                    var currentTaskId = Task.CurrentId ?? -1;
+
+                    if (!runningTasksIndex.TryAdd(key, currentTaskId))
+                    {
+                        throw new InvalidOperationException(
+                            $"Task #{currentTaskId} acquired a lock using key ${key} but another thread is also still running using this key!");
+                    }
+
+                    const int Delay = 10;
+
+                    await Task.Delay(Delay);
+
+                    if (!runningTasksIndex.TryRemove(key, out var value))
+                    {
+                        throw new InvalidOperationException($"Task #{currentTaskId} has just finished " +
+                                                            $"but the running tasks index does not contain an entry for key {key}");
+                    }
+
+                    if (value != currentTaskId)
+                    {
+                        var ex = new InvalidOperationException($"Task #{currentTaskId} has just finished " +
+                                                               $"but the running threads index has linked task #{value} to key {key}!");
+
+                        throw ex;
+                    }
+
+                    Interlocked.Decrement(ref currentParallelism);
+                }
+            }
+        }
     }
 }

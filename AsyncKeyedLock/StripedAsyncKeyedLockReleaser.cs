@@ -1,4 +1,4 @@
-// Copyright (c) All contributors.
+// Copyright (c) All contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
@@ -23,7 +23,7 @@ public readonly struct StripedAsyncKeyedLockReleaser : IDisposable
     }
 
     /// <summary>
-    /// The exposed <see cref="System.Threading.SemaphoreSlim"/> instance used to limit the number of threads that can access the lock concurrently.
+    /// Gets the exposed <see cref="System.Threading.SemaphoreSlim"/> instance used to limit the number of threads that can access the lock concurrently.
     /// </summary>
     public readonly SemaphoreSlim SemaphoreSlim { get; }
 
