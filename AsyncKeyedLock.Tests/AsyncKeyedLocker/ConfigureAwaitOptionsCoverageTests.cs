@@ -64,4 +64,68 @@ public class ConfigureAwaitOptionsCoverageTests
         (await locker.ConditionalLockAsync("cancel-int-false", false, 0, new CancellationToken(true), ConfigureAwaitOptions.None)).Should().BeNull();
         (await locker.ConditionalLockAsync("cancel-span-false", false, TimeSpan.Zero, new CancellationToken(true), ConfigureAwaitOptions.None)).Should().BeNull();
     }
+
+    [Fact]
+    public async Task TimedOverloadsReturnNullWhenLockIsHeld()
+    {
+        using var locker = new AsyncKeyedLocker<string>();
+        const string key = "held";
+        const ConfigureAwaitOptions options = ConfigureAwaitOptions.None;
+        var token = CancellationToken.None;
+
+        using (await locker.LockAsync(key))
+        {
+            Assert.Null(await locker.LockOrNullAsync(key, 0));
+            Assert.Null(await locker.LockOrNullAsync(key, TimeSpan.Zero));
+            Assert.Null(await locker.LockOrNullAsync(key, 0, token));
+            Assert.Null(await locker.LockOrNullAsync(key, TimeSpan.Zero, token));
+            Assert.Null(await locker.LockOrNullAsync(key, 0, options));
+            Assert.Null(await locker.LockOrNullAsync(key, TimeSpan.Zero, options));
+            Assert.Null(await locker.LockOrNullAsync(key, 0, token, options));
+            Assert.Null(await locker.LockOrNullAsync(key, TimeSpan.Zero, token, options));
+
+            Assert.Null(await locker.ConditionalLockAsync(key, true, 0, options));
+            Assert.Null(await locker.ConditionalLockAsync(key, true, TimeSpan.Zero, options));
+            Assert.Null(await locker.ConditionalLockAsync(key, true, 0, token, options));
+            Assert.Null(await locker.ConditionalLockAsync(key, true, TimeSpan.Zero, token, options));
+        }
+
+        using (var acquired = await locker.LockOrNullAsync(key, 0, token, options))
+        {
+            Assert.NotNull(acquired);
+        }
+        using (var acquired = await locker.LockOrNullAsync(key, TimeSpan.Zero, token, options))
+        {
+            Assert.NotNull(acquired);
+        }
+
+        using (var acquired = await locker.ConditionalLockAsync(key, true, 0, token, options))
+        {
+            Assert.NotNull(acquired);
+        }
+        using (var acquired = await locker.ConditionalLockAsync(key, true, TimeSpan.Zero, token, options))
+        {
+            Assert.NotNull(acquired);
+        }
+
+        Assert.Empty(locker.Index);
+    }
+
+    [Fact]
+    public async Task CancelledAsyncOverloadsRemoveUnusedKeys()
+    {
+        using var locker = new AsyncKeyedLocker<string>();
+        const string key = "cancelled";
+        const ConfigureAwaitOptions options = ConfigureAwaitOptions.None;
+        var token = new CancellationToken(true);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => locker.LockAsync(key, token, options).AsTask());
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => locker.ConditionalLockAsync(key, true, token, options).AsTask());
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => locker.ConditionalLockAsync(key, true, 0, token, options).AsTask());
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => locker.ConditionalLockAsync(key, true, TimeSpan.Zero, token, options).AsTask());
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => locker.LockOrNullAsync(key, 0, token).AsTask());
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => locker.LockOrNullAsync(key, TimeSpan.Zero, token).AsTask());
+
+        Assert.Empty(locker.Index);
+    }
 }

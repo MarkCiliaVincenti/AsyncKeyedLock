@@ -1,3 +1,4 @@
+using AsyncKeyedLock.Tests.Helpers;
 using System.Collections.Concurrent;
 using System.Globalization;
 using FluentAssertions;
@@ -265,35 +266,8 @@ public class StressTests
     [Fact]
     public async Task Test2AtATime()
     {
-        var range = 4;
-        using var stripedAsyncKeyedLocker = new StripedAsyncKeyedLocker<object>(maxCount: 2);
-        var concurrentQueue = new ConcurrentQueue<int>();
-
-        var tasks = Enumerable.Range(1, range * 4)
-            .Select(async i =>
-            {
-                var key = Convert.ToInt32(Math.Ceiling((double)i / 4));
-                using (await stripedAsyncKeyedLocker.LockAsync(key))
-                {
-                    concurrentQueue.Enqueue(key);
-                    await Task.Delay((100 * key) + 1000);
-                }
-            }).ToList();
-        await Task.WhenAll(tasks);
-
-        bool valid = true;
-        var list = concurrentQueue.ToList();
-
-        for (int i = 0; i < range * 2; i++)
-        {
-            if (list[i] != list[i + (range * 2)])
-            {
-                valid = false;
-                break;
-            }
-        }
-
-        Assert.True(valid);
+        using var locker = new StripedAsyncKeyedLocker<object>(maxCount: 2);
+        await ConcurrencyAssertions.AllowsTwoAcquisitionsPerKeyAsync(async (key, token) => await locker.LockAsync(key, token));
     }
 
     [Fact]
@@ -334,34 +308,7 @@ public class StressTests
     [Fact]
     public async Task Test2AtATimeGenerics()
     {
-        var range = 4;
-        using var stripedAsyncKeyedLocker = new StripedAsyncKeyedLocker<int>(maxCount: 2);
-        var concurrentQueue = new ConcurrentQueue<int>();
-
-        var tasks = Enumerable.Range(1, range * 4)
-            .Select(async i =>
-            {
-                var key = Convert.ToInt32(Math.Ceiling((double)i / 4));
-                using (await stripedAsyncKeyedLocker.LockAsync(key))
-                {
-                    concurrentQueue.Enqueue(key);
-                    await Task.Delay((100 * key) + 1000);
-                }
-            }).ToList();
-        await Task.WhenAll(tasks);
-
-        bool valid = true;
-        var list = concurrentQueue.ToList();
-
-        for (int i = 0; i < range * 2; i++)
-        {
-            if (list[i] != list[i + (range * 2)])
-            {
-                valid = false;
-                break;
-            }
-        }
-
-        Assert.True(valid);
+        using var locker = new StripedAsyncKeyedLocker<int>(maxCount: 2);
+        await ConcurrencyAssertions.AllowsTwoAcquisitionsPerKeyAsync(async (key, token) => await locker.LockAsync(key, token));
     }
 }

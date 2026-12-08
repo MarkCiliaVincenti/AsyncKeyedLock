@@ -1952,34 +1952,32 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable where TKey : notnull
 
         if (_dictionary.PoolingEnabled)
         {
+            TKey currentKey;
 #if NET9_0_OR_GREATER
-            result.Lock!.Enter();
+            var gate = result.Lock!;
+            gate.Enter();
 #else
             Monitor.Enter(result);
 #endif
-            if (result.IsNotInUse)
+            try
+            {
+                if (result.IsNotInUse)
+                {
+                    return false;
+                }
+
+                currentKey = result.Key;
+            }
+            finally
             {
 #if NET9_0_OR_GREATER
-                result.Lock.Exit();
+                gate.Exit();
 #else
                 Monitor.Exit(result);
 #endif
-                return false;
             }
-            if (!result.Key.Equals(key))
-            {
-#if NET9_0_OR_GREATER
-                result.Lock.Exit();
-#else
-                Monitor.Exit(result);
-#endif
-                return false;
-            }
-#if NET9_0_OR_GREATER
-            result.Lock.Exit();
-#else
-            Monitor.Exit(result);
-#endif
+            return (!typeof(TKey).IsValueType && ReferenceEquals(currentKey, key)) ||
+                _dictionary.KeysEqual(currentKey, key);
         }
         else
         {

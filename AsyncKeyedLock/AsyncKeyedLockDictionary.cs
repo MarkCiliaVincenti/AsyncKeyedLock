@@ -11,14 +11,15 @@ namespace AsyncKeyedLock;
 
 internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey, AsyncKeyedLockReleaser<TKey>>, IDisposable where TKey : notnull
 {
-    public int MaxCount { get; private set; } = 1;
     internal readonly AsyncKeyedLockPool<TKey>? _pool;
-    public bool PoolingEnabled { get; internal set; }
+    internal readonly IEqualityComparer<TKey> _keyComparer;
+    internal readonly bool _compareOutsideLock;
 
     public AsyncKeyedLockDictionary(AsyncKeyedLockOptions options) : base()
     {
         if (options.MaxCount < 1) throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
 
+        _keyComparer = GetKeyComparer(null, out _compareOutsideLock);
         MaxCount = options.MaxCount;
         if (options.PoolSize > 0)
         {
@@ -31,6 +32,7 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
     {
         if (options.MaxCount < 1) throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
 
+        _keyComparer = GetKeyComparer(comparer, out _compareOutsideLock);
         MaxCount = options.MaxCount;
         if (options.PoolSize > 0)
         {
@@ -43,6 +45,7 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
     {
         if (options.MaxCount < 1) throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
 
+        _keyComparer = GetKeyComparer(null, out _compareOutsideLock);
         MaxCount = options.MaxCount;
         if (options.PoolSize > 0)
         {
@@ -55,6 +58,7 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
     {
         if (options.MaxCount < 1) throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
 
+        _keyComparer = GetKeyComparer(comparer, out _compareOutsideLock);
         MaxCount = options.MaxCount;
         if (options.PoolSize > 0)
         {
@@ -62,6 +66,24 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
             _pool = new AsyncKeyedLockPool<TKey>(this, options.PoolSize, options.PoolInitialFill);
         }
     }
+
+    public int MaxCount { get; private set; } = 1;
+    public bool PoolingEnabled { get; internal set; }
+
+    private static IEqualityComparer<TKey> GetKeyComparer(IEqualityComparer<TKey>? comparer, out bool compareOutsideLock)
+    {
+        bool usesDefault = comparer is null || ReferenceEquals(comparer, EqualityComparer<TKey>.Default);
+        // Even a default comparer can call user code through a key's equality implementation.
+        compareOutsideLock = typeof(TKey) == typeof(string)
+            ? !usesDefault && !ReferenceEquals(comparer, StringComparer.Ordinal) &&
+                !ReferenceEquals(comparer, StringComparer.OrdinalIgnoreCase)
+            : !usesDefault || !(typeof(TKey).IsPrimitive || typeof(TKey).IsEnum);
+
+        return comparer ?? EqualityComparer<TKey>.Default;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool KeysEqual(TKey x, TKey y) => _keyComparer.Equals(x, y);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public AsyncKeyedLockReleaser<TKey> GetOrAdd(TKey key)
@@ -182,13 +204,14 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
 
             if (releaser.ReferenceCount == 1)
             {
-                TryRemove(releaser.Key, out _);
                 releaser.IsNotInUse = true;
 #if NET9_0_OR_GREATER
                 releaser.Lock.Exit();
 #else
                 Monitor.Exit(releaser);
 #endif
+                // Removing the entry can call user code through its comparer.
+                TryRemove(releaser.Key, out _);
                 _pool!.PutObject(releaser);
                 return;
             }

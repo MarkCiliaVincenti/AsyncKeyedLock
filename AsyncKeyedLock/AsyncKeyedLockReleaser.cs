@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading;
 
@@ -17,45 +18,14 @@ public sealed class AsyncKeyedLockReleaser<TKey> : IDisposable where TKey : notn
 {
 #if NET9_0_OR_GREATER
     private readonly Lock? _lock;
-
-    internal Lock? Lock
-    {
-        get => _lock;
-    }
 #endif
-
-    internal bool IsNotInUse { get; set; }
-
+    private readonly SemaphoreSlim _semaphoreSlim;
+    private readonly AsyncKeyedLockDictionary<TKey> _dictionary;
     private TKey _key;
-
-    /// <summary>
-    /// The key used for locking.
-    /// </summary>
-    public TKey Key
-    {
-        get => _key;
-        internal set => _key = value;
-    }
-
     private int _referenceCount = 1;
 
-    /// <summary>
-    /// The number of threads processing or waiting to process for the specific <see cref="Key"/>.
-    /// </summary>
-    public int ReferenceCount
-    {
-        get => _referenceCount;
-        internal set => _referenceCount = value;
-    }
-
-    private readonly SemaphoreSlim _semaphoreSlim;
-
-    /// <summary>
-    /// The exposed <see cref="SemaphoreSlim"/> instance used to limit the number of threads that can access the lock concurrently.
-    /// </summary>
-    public SemaphoreSlim SemaphoreSlim => _semaphoreSlim;
-
-    private readonly AsyncKeyedLockDictionary<TKey> _dictionary;
+    // Publishing a pooled releaser as in use also publishes its new key.
+    private volatile bool _isNotInUse;
 
     internal AsyncKeyedLockReleaser(TKey key, SemaphoreSlim semaphoreSlim, AsyncKeyedLockDictionary<TKey> dictionary)
     {
@@ -70,33 +40,112 @@ public sealed class AsyncKeyedLockReleaser<TKey> : IDisposable where TKey : notn
 #endif
     }
 
+#if NET9_0_OR_GREATER
+    internal Lock? Lock
+    {
+        get => _lock;
+    }
+#endif
+
+    internal bool IsNotInUse
+    {
+        get => _isNotInUse;
+        set => _isNotInUse = value;
+    }
+
+    /// <summary>
+    /// The key used for locking.
+    /// </summary>
+    public TKey Key
+    {
+        get => _key;
+        internal set => _key = value;
+    }
+
+    /// <summary>
+    /// The number of threads processing or waiting to process for the specific <see cref="Key"/>.
+    /// </summary>
+    public int ReferenceCount
+    {
+        get => _referenceCount;
+        internal set => _referenceCount = value;
+    }
+
+    /// <summary>
+    /// The exposed <see cref="SemaphoreSlim"/> instance used to limit the number of threads that can access the lock concurrently.
+    /// </summary>
+    public SemaphoreSlim SemaphoreSlim => _semaphoreSlim;
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool TryIncrement(TKey key)
     {
 #if NET9_0_OR_GREATER
-        if (Lock!.TryEnter())
+        var gate = _lock!;
+        if (gate.TryEnter())
 #else
         if (Monitor.TryEnter(this))
 #endif
         {
-            if (IsNotInUse || !_key.Equals(key)) // rare race condition
+            TKey currentKey;
+            try
+            {
+                if (IsNotInUse)
+                {
+                    return false;
+                }
+
+                // The releaser may have been recycled after the dictionary lookup.
+                currentKey = _key;
+                if (!typeof(TKey).IsValueType && ReferenceEquals(currentKey, key))
+                {
+                    ++_referenceCount;
+                    return true;
+                }
+
+                if (!_dictionary._compareOutsideLock)
+                {
+                    // Custom value-type comparers always run outside the lock.
+                    bool keysEqual = typeof(TKey).IsValueType
+                        ? EqualityComparer<TKey>.Default.Equals(currentKey, key)
+                        : _dictionary._keyComparer.Equals(currentKey, key);
+                    if (keysEqual)
+                    {
+                        ++_referenceCount;
+                    }
+                    return keysEqual;
+                }
+
+                // Keep this binding alive while the comparer runs outside the lock.
+                ++_referenceCount;
+            }
+            finally
             {
 #if NET9_0_OR_GREATER
-                Lock.Exit();
+                gate.Exit();
 #else
                 Monitor.Exit(this);
 #endif
-                return false;
             }
-            ++_referenceCount;
-#if NET9_0_OR_GREATER
-            Lock.Exit();
-#else
-            Monitor.Exit(this);
-#endif
-            return true;
+            return CompleteIncrement(currentKey, key);
         }
         return false;
+    }
+
+    private bool CompleteIncrement(TKey currentKey, TKey key)
+    {
+        bool keysEqual = false;
+        try
+        {
+            keysEqual = _dictionary.KeysEqual(currentKey, key);
+            return keysEqual;
+        }
+        finally
+        {
+            if (!keysEqual)
+            {
+                _dictionary.ReleaseWithoutSemaphoreRelease(this);
+            }
+        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

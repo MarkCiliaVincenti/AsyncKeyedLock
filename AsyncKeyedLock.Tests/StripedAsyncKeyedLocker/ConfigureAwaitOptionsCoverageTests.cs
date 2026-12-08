@@ -60,4 +60,39 @@ public class ConfigureAwaitOptionsCoverageTests
         (await locker.ConditionalLockAsync("cancel-span-false", false, TimeSpan.Zero, CancellationToken.None, ConfigureAwaitOptions.None)).Should().BeNull();
         using (await locker.ConditionalLockAsync("cancel-span-true", true, TimeSpan.Zero, CancellationToken.None, ConfigureAwaitOptions.None)) { }
     }
+
+    [Fact]
+    public async Task TimedOverloadsReturnNullWhenLockIsHeld()
+    {
+        using var locker = new StripedAsyncKeyedLocker<string>();
+        const string key = "held";
+        const ConfigureAwaitOptions options = ConfigureAwaitOptions.None;
+        var token = CancellationToken.None;
+
+        using (await locker.LockAsync(key))
+        {
+            Assert.Null(await locker.LockOrNullAsync(key, 0));
+            Assert.Null(await locker.LockOrNullAsync(key, TimeSpan.Zero));
+            Assert.Null(await locker.LockOrNullAsync(key, 0, token));
+            Assert.Null(await locker.LockOrNullAsync(key, TimeSpan.Zero, token));
+            Assert.Null(await locker.LockOrNullAsync(key, 0, options));
+            Assert.Null(await locker.LockOrNullAsync(key, TimeSpan.Zero, options));
+            Assert.Null(await locker.LockOrNullAsync(key, 0, token, options));
+            Assert.Null(await locker.LockOrNullAsync(key, TimeSpan.Zero, token, options));
+
+            Assert.Null(await locker.ConditionalLockAsync(key, true, 0, options));
+            Assert.Null(await locker.ConditionalLockAsync(key, true, TimeSpan.Zero, options));
+            Assert.Null(await locker.ConditionalLockAsync(key, true, 0, token, options));
+            Assert.Null(await locker.ConditionalLockAsync(key, true, TimeSpan.Zero, token, options));
+        }
+
+        using (var acquired = await locker.LockOrNullAsync(key, 0, token, options))
+        {
+            Assert.NotNull(acquired);
+        }
+        using (var acquired = await locker.LockOrNullAsync(key, TimeSpan.Zero, token, options))
+        {
+            Assert.NotNull(acquired);
+        }
+    }
 }
