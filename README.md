@@ -18,7 +18,7 @@ private static readonly AsyncKeyedLocker<string> _asyncKeyedLocker = new();
 
 using (await _asyncKeyedLocker.LockAsync("test123"))
 {
-  ...
+    ...
 }
 ```
 
@@ -31,10 +31,10 @@ private const _timeout = 100;
 
 using (var releaser = await _asyncKeyedLocker.LockOrNullAsync("test123", _timeout))
 {
-  if (releaser is not null)
-  {
-    ...
-  }
+    if (releaser is not null)
+    {
+        ...
+    }
 }
 ```
 
@@ -44,12 +44,12 @@ double factorial = Factorial(number);
 
 public static double Factorial(int number, bool isFirst = true)
 {
-  using (await _asyncKeyedLocker.ConditionalLockAsync("test123", isFirst))
-  {
-    if (number == 0)
-      return 1;
-    return number * Factorial(number-1, false);
-  }
+    using (await _asyncKeyedLocker.ConditionalLockAsync("test123", isFirst))
+    {
+        if (number == 0)
+            return 1;
+        return number * Factorial(number-1, false);
+    }
 }
 ```
 

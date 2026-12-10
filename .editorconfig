@@ -15,12 +15,8 @@ insert_final_newline = true
 end_of_line = lf
 max_line_length = off
 
-# YAML indentation
-[*.{yml,yaml}]
-indent_size = 2
-
-# XML indentation
-[*.{csproj,xml}]
+# Project and solution files
+[*.{csproj,props,slnx,targets,xml,json}]
 indent_size = 2
 
 ###############################

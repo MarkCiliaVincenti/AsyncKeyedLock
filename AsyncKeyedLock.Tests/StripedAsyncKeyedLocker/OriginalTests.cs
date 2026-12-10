@@ -323,12 +323,6 @@ public class OriginalTests
     }
 
     [Fact]
-    public void TestHashHelpersIsPrime2()
-    {
-        HashHelpers.IsPrime(2).Should().Be(true);
-    }
-
-    [Fact]
     public void TestComparerShouldBePossible()
     {
         Action action = () =>

@@ -1,37 +1,37 @@
 name: .NET
 
 on:
-  push:
-    branches: [ master ]
-  pull_request:
-    branches: [ master ]
+    push:
+        branches: [ master ]
+    pull_request:
+        branches: [ master ]
 
 jobs:
-  build:
+    build:
 
-    runs-on: ubuntu-latest
+        runs-on: ubuntu-latest
 
-    steps:
-    - uses: actions/checkout@v4
+        steps:
+            -   uses: actions/checkout@v4
 
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v4
-      with:
-        dotnet-version: |
-            8.0.x
-            9.0.x
-            11.0.100
+            -   name: Setup .NET
+                uses: actions/setup-dotnet@v4
+                with:
+                    dotnet-version: |
+                        8.0.x
+                        9.0.x
+                        11.0.101
 
-    - name: Restore dependencies
-      run: dotnet restore
+            -   name: Restore dependencies
+                run: dotnet restore
 
-    - name: Build
-      run: dotnet build --no-restore --configuration Release
+            -   name: Build
+                run: dotnet build --no-restore --configuration Release
 
-    - name: Test
-      run: dotnet test --no-restore --configuration Release --logger:"console;verbosity=normal" --collect:"XPlat Code Coverage" --settings coverlet.runsettings
+            -   name: Test
+                run: dotnet test --no-restore --configuration Release --logger:"console;verbosity=normal" --collect:"XPlat Code Coverage" --settings coverlet.runsettings
 
-    - name: Code Coverage
-      uses: codecov/codecov-action@v5
-      with:
-          token: ${{ secrets.CODECOV_TOKEN }}
+            -   name: Code Coverage
+                uses: codecov/codecov-action@v5
+                with:
+                    token: ${{ secrets.CODECOV_TOKEN }}

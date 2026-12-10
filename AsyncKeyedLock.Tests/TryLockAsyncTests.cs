@@ -18,25 +18,25 @@ public class TryLockAsyncTests
     public async Task KeyedOverloadsRunCallbacksOnlyAfterAcquiring(bool pooled)
     {
         using var locker = new AsyncKeyedLocker<string>(options => options.PoolSize = pooled ? 1 : 0);
-        Func<IDisposable> acquire = () => locker.Lock(Key);
-        Func<bool> isInUse = () => locker.IsInUse(Key);
+        IDisposable Acquire() => locker.Lock(Key);
+        bool IsInUse() => locker.IsInUse(Key);
 
-        await VerifyActionAsync(acquire, isInUse, (callback, _) => locker.TryLockAsync(Key, callback!, 0));
-        await VerifyTaskAsync(acquire, isInUse, (callback, _) => locker.TryLockAsync(Key, callback!, 0));
-        await VerifyActionAsync(acquire, isInUse, (callback, _) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero));
-        await VerifyTaskAsync(acquire, isInUse, (callback, _) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero));
-        await VerifyActionAsync(acquire, isInUse, (callback, token) => locker.TryLockAsync(Key, callback!, 0, token), cancellable: true);
-        await VerifyTaskAsync(acquire, isInUse, (callback, token) => locker.TryLockAsync(Key, callback!, 0, token), cancellable: true);
-        await VerifyActionAsync(acquire, isInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token), cancellable: true);
-        await VerifyTaskAsync(acquire, isInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token), cancellable: true);
-        await VerifyActionAsync(acquire, isInUse, (callback, _) => locker.TryLockAsync(Key, callback!, 0, AwaitOptions));
-        await VerifyTaskAsync(acquire, isInUse, (callback, _) => locker.TryLockAsync(Key, callback!, 0, AwaitOptions));
-        await VerifyActionAsync(acquire, isInUse, (callback, _) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, AwaitOptions));
-        await VerifyTaskAsync(acquire, isInUse, (callback, _) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, AwaitOptions));
-        await VerifyActionAsync(acquire, isInUse, (callback, token) => locker.TryLockAsync(Key, callback!, 0, token, AwaitOptions), cancellable: true);
-        await VerifyTaskAsync(acquire, isInUse, (callback, token) => locker.TryLockAsync(Key, callback!, 0, token, AwaitOptions), cancellable: true);
-        await VerifyActionAsync(acquire, isInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token, AwaitOptions), cancellable: true);
-        await VerifyTaskAsync(acquire, isInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token, AwaitOptions), cancellable: true);
+        await VerifyActionAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, 0));
+        await VerifyTaskAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, 0));
+        await VerifyActionAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero));
+        await VerifyTaskAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero));
+        await VerifyActionAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, 0, token), cancellable: true);
+        await VerifyTaskAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, 0, token), cancellable: true);
+        await VerifyActionAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token), cancellable: true);
+        await VerifyTaskAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token), cancellable: true);
+        await VerifyActionAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, 0, AwaitOptions));
+        await VerifyTaskAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, 0, AwaitOptions));
+        await VerifyActionAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, AwaitOptions));
+        await VerifyTaskAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, AwaitOptions));
+        await VerifyActionAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, 0, token, AwaitOptions), cancellable: true);
+        await VerifyTaskAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, 0, token, AwaitOptions), cancellable: true);
+        await VerifyActionAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token, AwaitOptions), cancellable: true);
+        await VerifyTaskAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token, AwaitOptions), cancellable: true);
 
         Assert.Empty(locker.Index);
     }
@@ -45,25 +45,25 @@ public class TryLockAsyncTests
     public async Task StripedOverloadsRunCallbacksOnlyAfterAcquiring()
     {
         using var locker = new StripedAsyncKeyedLocker<string>();
-        Func<IDisposable> acquire = () => locker.Lock(Key);
-        Func<bool> isInUse = () => locker.IsInUse(Key);
+        IDisposable Acquire() => locker.Lock(Key);
+        bool IsInUse() => locker.IsInUse(Key);
 
-        await VerifyActionAsync(acquire, isInUse, (callback, _) => locker.TryLockAsync(Key, callback!, 0));
-        await VerifyTaskAsync(acquire, isInUse, (callback, _) => locker.TryLockAsync(Key, callback!, 0));
-        await VerifyActionAsync(acquire, isInUse, (callback, _) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero));
-        await VerifyTaskAsync(acquire, isInUse, (callback, _) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero));
-        await VerifyActionAsync(acquire, isInUse, (callback, token) => locker.TryLockAsync(Key, callback!, 0, token), cancellable: true);
-        await VerifyTaskAsync(acquire, isInUse, (callback, token) => locker.TryLockAsync(Key, callback!, 0, token), cancellable: true);
-        await VerifyActionAsync(acquire, isInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token), cancellable: true);
-        await VerifyTaskAsync(acquire, isInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token), cancellable: true);
-        await VerifyActionAsync(acquire, isInUse, (callback, _) => locker.TryLockAsync(Key, callback!, 0, AwaitOptions));
-        await VerifyTaskAsync(acquire, isInUse, (callback, _) => locker.TryLockAsync(Key, callback!, 0, AwaitOptions));
-        await VerifyActionAsync(acquire, isInUse, (callback, _) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, AwaitOptions));
-        await VerifyTaskAsync(acquire, isInUse, (callback, _) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, AwaitOptions));
-        await VerifyActionAsync(acquire, isInUse, (callback, token) => locker.TryLockAsync(Key, callback!, 0, token, AwaitOptions), cancellable: true);
-        await VerifyTaskAsync(acquire, isInUse, (callback, token) => locker.TryLockAsync(Key, callback!, 0, token, AwaitOptions), cancellable: true);
-        await VerifyActionAsync(acquire, isInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token, AwaitOptions), cancellable: true);
-        await VerifyTaskAsync(acquire, isInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token, AwaitOptions), cancellable: true);
+        await VerifyActionAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, 0));
+        await VerifyTaskAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, 0));
+        await VerifyActionAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero));
+        await VerifyTaskAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero));
+        await VerifyActionAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, 0, token), cancellable: true);
+        await VerifyTaskAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, 0, token), cancellable: true);
+        await VerifyActionAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token), cancellable: true);
+        await VerifyTaskAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token), cancellable: true);
+        await VerifyActionAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, 0, AwaitOptions));
+        await VerifyTaskAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, 0, AwaitOptions));
+        await VerifyActionAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, AwaitOptions));
+        await VerifyTaskAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, AwaitOptions));
+        await VerifyActionAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, 0, token, AwaitOptions), cancellable: true);
+        await VerifyTaskAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, 0, token, AwaitOptions), cancellable: true);
+        await VerifyActionAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token, AwaitOptions), cancellable: true);
+        await VerifyTaskAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token, AwaitOptions), cancellable: true);
     }
 
     private static Task VerifyActionAsync(
