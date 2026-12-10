@@ -439,7 +439,7 @@ public class OriginalTests
     [Fact]
     public void PooledReleaserUsesCustomValueTypeComparer()
     {
-        var comparer = EqualityComparer<int>.Create(static (x, y) => (x & 1) == (y & 1), static x => x & 1);
+        var comparer = new CallbackComparer<int>(static (x, y) => (x & 1) == (y & 1), static x => x & 1);
         using var locker = new AsyncKeyedLocker<int>(new AsyncKeyedLockOptions(2, 1), 1, 1, comparer);
         using var first = (AsyncKeyedLockReleaser<int>)locker.Lock(1);
         Assert.False(locker.IsInUse(2));
@@ -455,9 +455,9 @@ public class OriginalTests
     [Fact]
     public void PooledReleaserExitsLockWhenComparerThrows()
     {
-        var comparer = EqualityComparer<string>.Create(
+        var comparer = new CallbackComparer<string>(
             static (x, y) => ReferenceEquals(x, y) ? true : throw new InvalidOperationException(),
-            static key => key.GetHashCode(StringComparison.Ordinal));
+            StringComparer.Ordinal.GetHashCode);
         using var locker = new AsyncKeyedLocker<string>(new AsyncKeyedLockOptions(1, 1), comparer);
         using var releaser = (AsyncKeyedLockReleaser<string>)locker.Lock("key");
 
@@ -478,14 +478,14 @@ public class OriginalTests
     {
         var applicationLock = new object();
         using var applicationLockHeld = new ManualResetEventSlim();
-        var comparing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var comparing = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         int distinctComparisons = 0;
-        var comparer = EqualityComparer<string>.Create(
+        var comparer = new CallbackComparer<string>(
             (x, y) =>
             {
                 if (!ReferenceEquals(x, y) && Interlocked.Increment(ref distinctComparisons) == 2)
                 {
-                    comparing.SetResult();
+                    comparing.SetResult(true);
                     Assert.True(applicationLockHeld.Wait(TimeSpan.FromSeconds(5)));
                     Assert.True(Monitor.TryEnter(applicationLock, TimeSpan.FromSeconds(5)));
                     Monitor.Exit(applicationLock);
@@ -524,14 +524,14 @@ public class OriginalTests
     [Fact]
     public async Task PooledReleaserRetiresWhenUnmatchedComparisonDropsLastReference()
     {
-        var comparing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var comparing = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var finishComparison = new ManualResetEventSlim();
-        var comparer = EqualityComparer<string>.Create(
+        var comparer = new CallbackComparer<string>(
             (x, y) =>
             {
                 if (y == "other")
                 {
-                    comparing.SetResult();
+                    comparing.SetResult(true);
                     Assert.True(finishComparison.Wait(TimeSpan.FromSeconds(5)));
                 }
 
@@ -697,7 +697,11 @@ public class OriginalTests
             Assert.Same(releaser, locker.Index["active"]);
             Assert.False(handle.IsClosed);
 
+#if NET8_0_OR_GREATER
             await cancellation.CancelAsync();
+#else
+            cancellation.Cancel();
+#endif
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
         }
 
@@ -1234,6 +1238,7 @@ public class OriginalTests
         }
     }
 
+#if NET8_0_OR_GREATER
     [Fact]
     public Task TestOptionContinueOnCapturedContext()
                 => TestConfigureAwaitOptions(ConfigureAwaitOptions.ContinueOnCapturedContext);
@@ -1281,5 +1286,13 @@ public class OriginalTests
         {
             SynchronizationContext.SetSynchronizationContext(previousContext);
         }
+    }
+#endif
+
+    private sealed class CallbackComparer<T>(Func<T?, T?, bool> equals, Func<T, int> getHashCode) : EqualityComparer<T>
+    {
+        public override bool Equals(T? x, T? y) => equals(x, y);
+
+        public override int GetHashCode(T obj) => getHashCode(obj);
     }
 }

@@ -93,11 +93,12 @@ internal static partial class HashHelpers
         {
 #if NETSTANDARD2_0
             int index = Array.BinarySearch(primes, LinearSearchCount, primes.Length - LinearSearchCount, min);
+            index = index < 0 ? ~index : index;
 #else
             int index = primes.Slice(LinearSearchCount).BinarySearch(min);
-#endif
             index = index < 0 ? ~index : index;
             index += LinearSearchCount;
+#endif
             if ((uint)index < (uint)primes.Length)
             {
                 return primes[index];

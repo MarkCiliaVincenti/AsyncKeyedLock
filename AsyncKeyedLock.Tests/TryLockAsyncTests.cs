@@ -10,7 +10,9 @@ namespace AsyncKeyedLock.Tests;
 public class TryLockAsyncTests
 {
     private const string Key = "key";
+#if NET8_0_OR_GREATER
     private const ConfigureAwaitOptions AwaitOptions = ConfigureAwaitOptions.None;
+#endif
 
     [Theory]
     [InlineData(false)]
@@ -29,6 +31,7 @@ public class TryLockAsyncTests
         await VerifyTaskAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, 0, token), cancellable: true);
         await VerifyActionAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token), cancellable: true);
         await VerifyTaskAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token), cancellable: true);
+#if NET8_0_OR_GREATER
         await VerifyActionAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, 0, AwaitOptions));
         await VerifyTaskAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, 0, AwaitOptions));
         await VerifyActionAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, AwaitOptions));
@@ -37,6 +40,7 @@ public class TryLockAsyncTests
         await VerifyTaskAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, 0, token, AwaitOptions), cancellable: true);
         await VerifyActionAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token, AwaitOptions), cancellable: true);
         await VerifyTaskAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token, AwaitOptions), cancellable: true);
+#endif
 
         Assert.Empty(locker.Index);
     }
@@ -56,6 +60,7 @@ public class TryLockAsyncTests
         await VerifyTaskAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, 0, token), cancellable: true);
         await VerifyActionAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token), cancellable: true);
         await VerifyTaskAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token), cancellable: true);
+#if NET8_0_OR_GREATER
         await VerifyActionAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, 0, AwaitOptions));
         await VerifyTaskAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, 0, AwaitOptions));
         await VerifyActionAsync(Acquire, IsInUse, (callback, _) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, AwaitOptions));
@@ -64,6 +69,7 @@ public class TryLockAsyncTests
         await VerifyTaskAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, 0, token, AwaitOptions), cancellable: true);
         await VerifyActionAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token, AwaitOptions), cancellable: true);
         await VerifyTaskAsync(Acquire, IsInUse, (callback, token) => locker.TryLockAsync(Key, callback!, TimeSpan.Zero, token, AwaitOptions), cancellable: true);
+#endif
     }
 
     private static Task VerifyActionAsync(

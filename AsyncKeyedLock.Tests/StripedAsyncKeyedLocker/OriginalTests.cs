@@ -853,6 +853,7 @@ public class OriginalTests
         }
     }
 
+#if NET8_0_OR_GREATER
     [Fact]
     public Task TestOptionContinueOnCapturedContext()
                 => TestConfigureAwaitOptions(ConfigureAwaitOptions.ContinueOnCapturedContext);
@@ -901,4 +902,5 @@ public class OriginalTests
             SynchronizationContext.SetSynchronizationContext(previousContext);
         }
     }
+#endif
 }

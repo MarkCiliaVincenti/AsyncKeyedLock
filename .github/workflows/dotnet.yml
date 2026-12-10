@@ -8,16 +8,19 @@ on:
 
 jobs:
     build:
-
-        runs-on: ubuntu-latest
+        runs-on: windows-latest
 
         steps:
-            -   uses: actions/checkout@v4
+            -   uses: actions/checkout@v7
 
             -   name: Setup .NET
-                uses: actions/setup-dotnet@v4
+                uses: actions/setup-dotnet@v6
                 with:
                     dotnet-version: |
+                        3.1.x
+                        5.0.x
+                        6.0.x
+                        7.0.x
                         8.0.x
                         9.0.x
                         11.0.101
@@ -29,9 +32,30 @@ jobs:
                 run: dotnet build --no-restore --configuration Release
 
             -   name: Test
-                run: dotnet test --no-restore --configuration Release --logger:"console;verbosity=normal" --collect:"XPlat Code Coverage" --settings coverlet.runsettings
+                shell: pwsh
+                run: |
+                    $testExitCode = 0
+                    foreach ($framework in 'net481', 'netcoreapp3.1', 'net5.0', 'net6.0', 'net7.0', 'net8.0', 'net9.0', 'net11.0') {
+                        if ($framework -eq 'net481') {
+                            $collector = 'Code Coverage'
+                            $settings = 'framework.runsettings'
+                        } else {
+                            $collector = 'XPlat Code Coverage'
+                            $settings = 'coverlet.runsettings'
+                        }
+
+                        dotnet test AsyncKeyedLock.Tests/AsyncKeyedLock.Tests.csproj --framework $framework --configuration Release --no-build `
+                            --logger 'console;verbosity=normal' --collect $collector --settings $settings `
+                            --results-directory "TestResults/$framework" -- xUnit.StopOnFail=false
+                        if ($LASTEXITCODE -ne 0) {
+                            $testExitCode = $LASTEXITCODE
+                        }
+                    }
+                    exit $testExitCode
 
             -   name: Code Coverage
-                uses: codecov/codecov-action@v5
+                if: ${{ !cancelled() && hashFiles('TestResults/**/*.cobertura.xml') != '' }}
+                uses: codecov/codecov-action@v7
                 with:
                     token: ${{ secrets.CODECOV_TOKEN }}
+                    directory: TestResults
