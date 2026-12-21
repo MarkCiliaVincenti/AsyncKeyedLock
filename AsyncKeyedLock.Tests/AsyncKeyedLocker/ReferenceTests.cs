@@ -1,12 +1,67 @@
 // Copyright (c) All contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using FluentAssertions;
 using Xunit;
 
 namespace AsyncKeyedLock.Tests.AsyncKeyedLocker;
 
 public class ReferenceTests
 {
+    [Fact]
+    public void MaximumReferenceCountCannotWrapAround()
+    {
+        using var locker = new AsyncKeyedLocker<int>();
+        using var semaphore = new SemaphoreSlim(1, 1);
+        var entry = new AsyncKeyedLockReleaser<int>(1, semaphore, locker._dictionary, int.MaxValue);
+
+        Action increment = () => entry.TryAddReference();
+
+        increment.Should().Throw<InvalidOperationException>();
+        entry.ReferenceCount.Should().Be(int.MaxValue);
+    }
+
+    [Fact]
+    public void ConfiguredCapacityConstructorUsesDefaultEnumEquality()
+    {
+        using var locker = new AsyncKeyedLocker<DayOfWeek>(options => options.MaxCount = 2, concurrencyLevel: 1, capacity: 1);
+        using var first = locker.Lock(DayOfWeek.Monday);
+        using var second = locker.LockOrNull((DayOfWeek)1, 0);
+
+        second.Should().BeSameAs(first);
+        locker.GetCurrentCount(DayOfWeek.Monday).Should().Be(0);
+        locker.GetCurrentCount(DayOfWeek.Tuesday).Should().Be(2);
+    }
+
+#if NETFRAMEWORK
+    [Fact]
+    public void FrameworkDictionaryRejectsNullComparerBeforeFallback()
+    {
+        Action create = () => new AsyncKeyedLocker<string>(comparer: null!).Dispose();
+        Action createWithCapacity = () => new AsyncKeyedLocker<string>(1, 1, comparer: null!).Dispose();
+
+        create.Should().Throw<ArgumentNullException>().WithParameterName("comparer");
+        createWithCapacity.Should().Throw<ArgumentNullException>().WithParameterName("comparer");
+    }
+#else
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NullComparerUsesDefaultEqualityForPooledKeys(bool specifyCapacity)
+    {
+        using var locker = specifyCapacity
+            ? new AsyncKeyedLocker<string>(concurrencyLevel: 1, capacity: 1, comparer: null!)
+            : new AsyncKeyedLocker<string>(comparer: null!);
+        using var first = locker.Lock("key");
+        using var same = locker.LockOrNull(new string("key".ToCharArray()), 0);
+        using var different = locker.LockOrNull("KEY", 0);
+
+        same.Should().BeNull();
+        different.Should().NotBeNull();
+        locker.Index.Should().HaveCount(2);
+    }
+#endif
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
@@ -168,6 +223,37 @@ public class ReferenceTests
         }
 
         Assert.Empty(locker.Index);
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    [InlineData(0, true)]
+    [InlineData(1, true)]
+    public void InsertionRetriesWhenWinnerRetiresDuringComparison(int poolSize, bool cancellable)
+    {
+        var comparer = new LookupComparer();
+        using var locker = new AsyncKeyedLocker<string>(new AsyncKeyedLockOptions(poolSize: poolSize), comparer);
+        using var source = new CancellationTokenSource();
+        IDisposable? winner = null;
+
+        // Make TryAdd lose, then retire the winning entry while GetOrAdd is reading its key.
+        // The lookup returns a retired object, so acquiring a reference must be retried.
+        comparer.OnHash = () => comparer.OnHash = () =>
+        {
+            winner = locker.Lock("X");
+            comparer.OnHash = () => comparer.OnEquals = winner.Dispose;
+        };
+
+        using (var acquired = cancellable ? locker.LockOrNull("x", 0, source.Token) : locker.LockOrNull("x", 0))
+        {
+            winner.Should().NotBeNull();
+            acquired.Should().NotBeNull().And.NotBeSameAs(winner);
+            locker.Index["X"].Should().BeSameAs(acquired);
+            locker.Index["X"].ReferenceCount.Should().Be(1);
+        }
+
+        locker.Index.Should().BeEmpty();
     }
 
     [Theory]

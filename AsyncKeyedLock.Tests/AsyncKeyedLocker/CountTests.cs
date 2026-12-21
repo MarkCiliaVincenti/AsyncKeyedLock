@@ -1,12 +1,30 @@
 // Copyright (c) All contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using FluentAssertions;
 using Xunit;
 
 namespace AsyncKeyedLock.Tests.AsyncKeyedLocker;
 
 public class CountTests
 {
+    [Fact]
+    public void LegacyGetCountStillReportsPermitsInUse()
+    {
+        using var locker = new AsyncKeyedLocker<int>(new AsyncKeyedLockOptions(maxCount: 3));
+        // GetCount is a compile-time error for new callers but still exists for old binaries.
+        var method = locker.GetType().GetMethod("GetCount")!;
+        var getCount = (Func<int, int>)method.CreateDelegate(typeof(Func<int, int>), locker);
+
+        getCount(1).Should().Be(0);
+        using (locker.Lock(1))
+        {
+            getCount(1).Should().Be(1);
+        }
+
+        getCount(1).Should().Be(0);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

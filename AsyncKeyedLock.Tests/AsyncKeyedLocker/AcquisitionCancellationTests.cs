@@ -1,6 +1,7 @@
 // Copyright (c) All contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using FluentAssertions;
 using Xunit;
 
 namespace AsyncKeyedLock.Tests.AsyncKeyedLocker;
@@ -151,6 +152,146 @@ public class AcquisitionCancellationTests
         }
 
         Assert.Empty(locker.Index);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void CancellationDuringLookupReleasesSynchronousWaitReference(int poolSize)
+    {
+        var comparer = new CallbackComparer();
+        using var locker = new AsyncKeyedLocker<int>(new AsyncKeyedLockOptions(poolSize: poolSize), comparer);
+        int calls = 0;
+        bool entered = true;
+
+        Check(token => locker.Lock(1, token));
+        Check(token => locker.LockOrNull(1, 0, token));
+        Check(token => locker.LockOrNull(1, TimeSpan.Zero, token));
+        Check(token => locker.TryLock(1, () => calls++, 0, token));
+        Check(token => locker.TryLock(1, () => calls++, TimeSpan.Zero, token));
+        calls.Should().Be(0);
+
+        Check(token => locker.Lock(1, Timeout.Infinite, token, out entered));
+        entered.Should().BeFalse();
+        entered = true;
+        Check(token => locker.Lock(1, TimeSpan.Zero, token, out entered));
+        entered.Should().BeFalse();
+
+        void Check(Action<CancellationToken> acquire)
+        {
+            using var source = new CancellationTokenSource();
+            // Cancel after the early token check but before SemaphoreSlim.Wait.
+            comparer.OnHash = source.Cancel;
+            Action wait = () => acquire(source.Token);
+            wait.Should().Throw<OperationCanceledException>().Which.CancellationToken.Should().Be(source.Token);
+            comparer.OnHash = null;
+            locker.Index.Should().BeEmpty();
+        }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task CancellingQueuedWaitLeavesOnlyTheHolderReference(int poolSize)
+    {
+        using var locker = new AsyncKeyedLocker<int>(new AsyncKeyedLockOptions(poolSize: poolSize));
+        int calls = 0;
+        Action action = () => calls++;
+        Func<Task> callback = () =>
+        {
+            calls++;
+            return Task.CompletedTask;
+        };
+        const int timeout = Timeout.Infinite;
+        var span = Timeout.InfiniteTimeSpan;
+
+        using (await locker.LockAsync(1))
+        {
+            await CheckAsync(token => locker.LockAsync(1, token).AsTask());
+            await CheckAsync(token => locker.LockAsync(1, timeout, token).AsTask());
+            await CheckAsync(token => locker.LockAsync(1, span, token).AsTask());
+            await CheckAsync(token => locker.LockOrNullAsync(1, timeout, token).AsTask());
+            await CheckAsync(token => locker.LockOrNullAsync(1, span, token).AsTask());
+            await CheckAsync(token => locker.TryLockAsync(1, action, timeout, token).AsTask());
+            await CheckAsync(token => locker.TryLockAsync(1, action, span, token).AsTask());
+            await CheckAsync(token => locker.TryLockAsync(1, callback, timeout, token).AsTask());
+            await CheckAsync(token => locker.TryLockAsync(1, callback, span, token).AsTask());
+#if NET8_0_OR_GREATER
+            const ConfigureAwaitOptions options = ConfigureAwaitOptions.None;
+            await CheckAsync(token => locker.LockAsync(1, token, options).AsTask());
+            await CheckAsync(token => locker.LockAsync(1, timeout, token, options).AsTask());
+            await CheckAsync(token => locker.LockAsync(1, span, token, options).AsTask());
+            await CheckAsync(token => locker.LockOrNullAsync(1, timeout, token, options).AsTask());
+            await CheckAsync(token => locker.LockOrNullAsync(1, span, token, options).AsTask());
+            await CheckAsync(token => locker.TryLockAsync(1, action, timeout, token, options).AsTask());
+            await CheckAsync(token => locker.TryLockAsync(1, action, span, token, options).AsTask());
+            await CheckAsync(token => locker.TryLockAsync(1, callback, timeout, token, options).AsTask());
+            await CheckAsync(token => locker.TryLockAsync(1, callback, span, token, options).AsTask());
+            await CheckAsync(token => locker.ConditionalLockAsync(1, true, token, options).AsTask());
+            await CheckAsync(token => locker.ConditionalLockAsync(1, true, timeout, token, options).AsTask());
+            await CheckAsync(token => locker.ConditionalLockAsync(1, true, span, token, options).AsTask());
+#endif
+        }
+
+        calls.Should().Be(0);
+        locker.Index.Should().BeEmpty();
+
+        async Task CheckAsync(Func<CancellationToken, Task> acquire)
+        {
+            using var source = new CancellationTokenSource();
+            var pending = acquire(source.Token);
+            pending.IsCompleted.Should().BeFalse();
+            locker.Index[1].ReferenceCount.Should().Be(2);
+#if NET8_0_OR_GREATER
+            await source.CancelAsync();
+#else
+            source.Cancel();
+#endif
+
+            Func<Task> wait = () => pending;
+            var exception = await wait.Should().ThrowWithinAsync<OperationCanceledException>(TimeSpan.FromSeconds(5));
+            exception.Which.CancellationToken.Should().Be(source.Token);
+            locker.Index[1].ReferenceCount.Should().Be(1);
+            locker.GetCurrentCount(1).Should().Be(0);
+        }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task TimedOutCancellableWaitDropsOnlyItsOwnReference(int poolSize)
+    {
+        using var locker = new AsyncKeyedLocker<int>(new AsyncKeyedLockOptions(poolSize: poolSize));
+        using var source = new CancellationTokenSource();
+        using (await locker.LockAsync(1))
+        {
+            (await locker.LockOrNullAsync(1, 0, source.Token)).Should().BeNull();
+            locker.Index[1].ReferenceCount.Should().Be(1);
+            (await locker.LockOrNullAsync(1, TimeSpan.Zero, source.Token)).Should().BeNull();
+            locker.Index[1].ReferenceCount.Should().Be(1);
+            locker.GetCurrentCount(1).Should().Be(0);
+        }
+
+        locker.Index.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task LegacyTimedWaitsDistinguishCancellationFromSuccessfulEntry()
+    {
+        using var locker = new AsyncKeyedLocker<int>();
+        var cancelled = new CancellationToken(true);
+        Func<Task> wait = () => locker.LockAsync(1, TimeSpan.Zero, cancelled).AsTask();
+        await wait.Should().ThrowAsync<OperationCanceledException>();
+        locker.Index.Should().BeEmpty();
+
+        using (var first = await locker.LockAsync(1, 0, CancellationToken.None))
+        {
+            first.EnteredSemaphore.Should().BeTrue();
+            using var second = await locker.LockAsync(1, TimeSpan.Zero, CancellationToken.None);
+            second.EnteredSemaphore.Should().BeFalse();
+        }
+
+        locker.Index.Should().BeEmpty();
     }
 
     private sealed class CallbackComparer : IEqualityComparer<int>
