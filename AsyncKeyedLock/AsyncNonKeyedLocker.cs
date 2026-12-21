@@ -58,6 +58,9 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     [Obsolete("Use LockOrNull method instead as it is more performant.")]
     public IDisposable Lock(int millisecondsTimeout, out bool entered)
     {
+#if NET10_0
+        TimeoutValidation.Validate(millisecondsTimeout);
+#endif
         if (millisecondsTimeout == Timeout.Infinite)
         {
             entered = true;
@@ -78,6 +81,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     [Obsolete("Use LockOrNull method instead as it is more performant.")]
     public IDisposable Lock(TimeSpan timeout, out bool entered)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         if (timeout.TotalMilliseconds == Timeout.Infinite)
         {
             entered = true;
@@ -128,6 +132,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     [Obsolete("Use LockOrNull method instead as it is more performant.")]
     public IDisposable Lock(TimeSpan timeout, CancellationToken cancellationToken, out bool entered)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         try
         {
             if (timeout.TotalMilliseconds == Timeout.Infinite)
@@ -154,6 +159,9 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public IDisposable? LockOrNull(int millisecondsTimeout)
     {
+#if NET10_0
+        TimeoutValidation.Validate(millisecondsTimeout);
+#endif
         if (_semaphoreSlim.Wait(millisecondsTimeout))
         {
             return new AsyncNonKeyedLockReleaser(this);
@@ -169,6 +177,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public IDisposable? LockOrNull(TimeSpan timeout)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         if (_semaphoreSlim.Wait(timeout))
         {
             return new AsyncNonKeyedLockReleaser(this);
@@ -201,6 +210,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public IDisposable? LockOrNull(TimeSpan timeout, CancellationToken cancellationToken)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         if (_semaphoreSlim.Wait(timeout, cancellationToken))
         {
             return new AsyncNonKeyedLockReleaser(this);
@@ -244,6 +254,9 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     [Obsolete("Use LockOrNullAsync method instead as it is more performant.")]
     public async ValueTask<AsyncNonKeyedLockTimeoutReleaser> LockAsync(int millisecondsTimeout, bool continueOnCapturedContext = false)
     {
+#if NET10_0
+        TimeoutValidation.Validate(millisecondsTimeout);
+#endif
         bool entered = await _semaphoreSlim.WaitAsync(millisecondsTimeout).ConfigureAwait(continueOnCapturedContext);
         return new AsyncNonKeyedLockTimeoutReleaser(this, entered);
     }
@@ -257,6 +270,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     [Obsolete("Use LockOrNullAsync method instead as it is more performant.")]
     public async ValueTask<AsyncNonKeyedLockTimeoutReleaser> LockAsync(TimeSpan timeout, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         bool entered = await _semaphoreSlim.WaitAsync(timeout).ConfigureAwait(continueOnCapturedContext);
         return new AsyncNonKeyedLockTimeoutReleaser(this, entered);
     }
@@ -293,6 +307,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     [Obsolete("Use LockOrNullAsync method instead as it is more performant.")]
     public async ValueTask<AsyncNonKeyedLockTimeoutReleaser> LockAsync(TimeSpan timeout, CancellationToken cancellationToken, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         try
         {
             bool entered = await _semaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(continueOnCapturedContext);
@@ -313,6 +328,9 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<IDisposable?> LockOrNullAsync(int millisecondsTimeout, bool continueOnCapturedContext = false)
     {
+#if NET10_0
+        TimeoutValidation.Validate(millisecondsTimeout);
+#endif
         if (await _semaphoreSlim.WaitAsync(millisecondsTimeout).ConfigureAwait(continueOnCapturedContext))
         {
             return new AsyncNonKeyedLockReleaser(this);
@@ -329,6 +347,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<IDisposable?> LockOrNullAsync(TimeSpan timeout, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         if (await _semaphoreSlim.WaitAsync(timeout).ConfigureAwait(continueOnCapturedContext))
         {
             return new AsyncNonKeyedLockReleaser(this);
@@ -363,6 +382,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<IDisposable?> LockOrNullAsync(TimeSpan timeout, CancellationToken cancellationToken, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         if (await _semaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(continueOnCapturedContext))
         {
             return new AsyncNonKeyedLockReleaser(this);
@@ -378,10 +398,11 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// <summary>
     /// Asynchronously lock.
     /// </summary>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value of type <see cref="AsyncNonKeyedLockReleaser"/>.</returns>
     public async ValueTask<AsyncNonKeyedLockReleaser> LockAsync(ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         await _semaphoreSlim.WaitAsync().ConfigureAwait(configureAwaitOptions);
         return new AsyncNonKeyedLockReleaser(this);
     }
@@ -390,10 +411,11 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// Asynchronously lock, while observing a <see cref="CancellationToken"/>.
     /// </summary>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value of type <see cref="AsyncNonKeyedLockReleaser"/>.</returns>
     public async ValueTask<AsyncNonKeyedLockReleaser> LockAsync(CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         await _semaphoreSlim.WaitAsync(cancellationToken).ConfigureAwait(configureAwaitOptions);
         return new AsyncNonKeyedLockReleaser(this);
     }
@@ -402,11 +424,15 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// Asynchronously lock, setting a limit for the number of milliseconds to wait.
     /// </summary>
     /// <param name="millisecondsTimeout">The number of milliseconds to wait, <see cref="Timeout.Infinite"/> (-1) to wait indefinitely, or zero to test the state of the wait handle and return immediately.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value of type <see cref="AsyncNonKeyedLockTimeoutReleaser"/>.</returns>
     [Obsolete("Use LockOrNullAsync method instead as it is more performant.")]
     public async ValueTask<AsyncNonKeyedLockTimeoutReleaser> LockAsync(int millisecondsTimeout, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+#if NET10_0
+        TimeoutValidation.Validate(millisecondsTimeout);
+#endif
         bool entered = await _semaphoreSlim.WaitAsync(millisecondsTimeout).ConfigureAwait(configureAwaitOptions);
         return new AsyncNonKeyedLockTimeoutReleaser(this, entered);
     }
@@ -415,11 +441,13 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// Asynchronously lock, setting a limit for the <see cref="TimeSpan"/> to wait.
     /// </summary>
     /// <param name="timeout">A <see cref="TimeSpan"/> that represents the number of milliseconds to wait, a <see cref="TimeSpan"/> that represents -1 milliseconds to wait indefinitely, or a <see cref="TimeSpan"/> that represents 0 milliseconds to test the wait handle and return immediately.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value of type <see cref="AsyncNonKeyedLockTimeoutReleaser"/>.</returns>
     [Obsolete("Use LockOrNullAsync method instead as it is more performant.")]
     public async ValueTask<AsyncNonKeyedLockTimeoutReleaser> LockAsync(TimeSpan timeout, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         bool entered = await _semaphoreSlim.WaitAsync(timeout).ConfigureAwait(configureAwaitOptions);
         return new AsyncNonKeyedLockTimeoutReleaser(this, entered);
     }
@@ -429,11 +457,12 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// </summary>
     /// <param name="millisecondsTimeout">The number of milliseconds to wait, <see cref="Timeout.Infinite"/> (-1) to wait indefinitely, or zero to test the state of the wait handle and return immediately.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value of type <see cref="AsyncNonKeyedLockTimeoutReleaser"/>.</returns>
     [Obsolete("Use LockOrNullAsync method instead as it is more performant.")]
     public async ValueTask<AsyncNonKeyedLockTimeoutReleaser> LockAsync(int millisecondsTimeout, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         try
         {
             bool entered = await _semaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(configureAwaitOptions);
@@ -451,11 +480,13 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// </summary>
     /// <param name="timeout">A <see cref="TimeSpan"/> that represents the number of milliseconds to wait, a <see cref="TimeSpan"/> that represents -1 milliseconds to wait indefinitely, or a <see cref="TimeSpan"/> that represents 0 milliseconds to test the wait handle and return immediately.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value of type <see cref="AsyncNonKeyedLockTimeoutReleaser"/>.</returns>
     [Obsolete("Use LockOrNullAsync method instead as it is more performant.")]
     public async ValueTask<AsyncNonKeyedLockTimeoutReleaser> LockAsync(TimeSpan timeout, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         try
         {
             bool entered = await _semaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(configureAwaitOptions);
@@ -472,10 +503,14 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// Asynchronously lock, setting a limit for the number of milliseconds to wait.
     /// </summary>
     /// <param name="millisecondsTimeout">The number of milliseconds to wait, <see cref="Timeout.Infinite"/> (-1) to wait indefinitely, or zero to test the state of the wait handle and return immediately.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<IDisposable?> LockOrNullAsync(int millisecondsTimeout, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+#if NET10_0
+        TimeoutValidation.Validate(millisecondsTimeout);
+#endif
         if (await _semaphoreSlim.WaitAsync(millisecondsTimeout).ConfigureAwait(configureAwaitOptions))
         {
             return new AsyncNonKeyedLockReleaser(this);
@@ -488,10 +523,12 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// Asynchronously lock, setting a limit for the <see cref="TimeSpan"/> to wait.
     /// </summary>
     /// <param name="timeout">A <see cref="TimeSpan"/> that represents the number of milliseconds to wait, a <see cref="TimeSpan"/> that represents -1 milliseconds to wait indefinitely, or a <see cref="TimeSpan"/> that represents 0 milliseconds to test the wait handle and return immediately.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<IDisposable?> LockOrNullAsync(TimeSpan timeout, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         if (await _semaphoreSlim.WaitAsync(timeout).ConfigureAwait(configureAwaitOptions))
         {
             return new AsyncNonKeyedLockReleaser(this);
@@ -505,10 +542,11 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// </summary>
     /// <param name="millisecondsTimeout">The number of milliseconds to wait, <see cref="Timeout.Infinite"/> (-1) to wait indefinitely, or zero to test the state of the wait handle and return immediately.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<IDisposable?> LockOrNullAsync(int millisecondsTimeout, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         if (await _semaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
         {
             return new AsyncNonKeyedLockReleaser(this);
@@ -522,10 +560,12 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// </summary>
     /// <param name="timeout">A <see cref="TimeSpan"/> that represents the number of milliseconds to wait, a <see cref="TimeSpan"/> that represents -1 milliseconds to wait indefinitely, or a <see cref="TimeSpan"/> that represents 0 milliseconds to test the wait handle and return immediately.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<IDisposable?> LockOrNullAsync(TimeSpan timeout, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         if (await _semaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
         {
             return new AsyncNonKeyedLockReleaser(this);
@@ -750,10 +790,11 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// Asynchronously lock. If the condition is false, it enters without locking.
     /// </summary>
     /// <param name="getLock">Condition for getting lock if true, otherwise enters without locking.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<IDisposable?> ConditionalLockAsync(bool getLock, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         if (getLock)
         {
             await _semaphoreSlim.WaitAsync().ConfigureAwait(configureAwaitOptions);
@@ -768,10 +809,11 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// </summary>
     /// <param name="getLock">Condition for getting lock if true, otherwise enters without locking.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<IDisposable?> ConditionalLockAsync(bool getLock, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         if (getLock)
         {
             await _semaphoreSlim.WaitAsync(cancellationToken).ConfigureAwait(configureAwaitOptions);
@@ -786,12 +828,16 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// </summary>
     /// <param name="getLock">Condition for getting lock if true, otherwise enters without locking.</param>
     /// <param name="millisecondsTimeout">The number of milliseconds to wait, <see cref="Timeout.Infinite"/> (-1) to wait indefinitely, or zero to test the state of the wait handle and return immediately.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<IDisposable?> ConditionalLockAsync(bool getLock, int millisecondsTimeout, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         if (getLock)
         {
+#if NET10_0
+            TimeoutValidation.Validate(millisecondsTimeout);
+#endif
             if (await _semaphoreSlim.WaitAsync(millisecondsTimeout).ConfigureAwait(configureAwaitOptions))
             {
                 return new AsyncNonKeyedLockReleaser(this);
@@ -808,12 +854,14 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// </summary>
     /// <param name="getLock">Condition for getting lock if true, otherwise enters without locking.</param>
     /// <param name="timeout">A <see cref="TimeSpan"/> that represents the number of milliseconds to wait, a <see cref="TimeSpan"/> that represents -1 milliseconds to wait indefinitely, or a <see cref="TimeSpan"/> that represents 0 milliseconds to test the wait handle and return immediately.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<IDisposable?> ConditionalLockAsync(bool getLock, TimeSpan timeout, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         if (getLock)
         {
+            TimeoutValidation.ValidateNegativeTimeout(timeout);
             if (await _semaphoreSlim.WaitAsync(timeout).ConfigureAwait(configureAwaitOptions))
             {
                 return new AsyncNonKeyedLockReleaser(this);
@@ -831,10 +879,11 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// <param name="getLock">Condition for getting lock if true, otherwise enters without locking.</param>
     /// <param name="millisecondsTimeout">The number of milliseconds to wait, <see cref="Timeout.Infinite"/> (-1) to wait indefinitely, or zero to test the state of the wait handle and return immediately.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<IDisposable?> ConditionalLockAsync(bool getLock, int millisecondsTimeout, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         if (getLock)
         {
             if (await _semaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
@@ -854,12 +903,14 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// <param name="getLock">Condition for getting lock if true, otherwise enters without locking.</param>
     /// <param name="timeout">A <see cref="TimeSpan"/> that represents the number of milliseconds to wait, a <see cref="TimeSpan"/> that represents -1 milliseconds to wait indefinitely, or a <see cref="TimeSpan"/> that represents 0 milliseconds to test the wait handle and return immediately.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<IDisposable?> ConditionalLockAsync(bool getLock, TimeSpan timeout, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         if (getLock)
         {
+            TimeoutValidation.ValidateNegativeTimeout(timeout);
             if (await _semaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
             {
                 return new AsyncNonKeyedLockReleaser(this);

@@ -167,53 +167,10 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Release(AsyncKeyedLockReleaser<TKey> releaser)
     {
-        if (PoolingEnabled)
-        {
-#if NET9_0_OR_GREATER
-            releaser.Lock!.Enter();
-#else
-            Monitor.Enter(releaser);
-#endif
-
-            if (releaser.ReferenceCount == 1)
-            {
-                TryRemove(releaser.Key, out _);
-                releaser.IsNotInUse = true;
-#if NET9_0_OR_GREATER
-                releaser.Lock.Exit();
-#else
-                Monitor.Exit(releaser);
-#endif
-                _pool!.PutObject(releaser);
-                releaser.SemaphoreSlim.Release();
-                return;
-            }
-
-            --releaser.ReferenceCount;
-#if NET9_0_OR_GREATER
-            releaser.Lock.Exit();
-#else
-            Monitor.Exit(releaser);
-#endif
-        }
-        else
-        {
-            Monitor.Enter(releaser);
-
-            if (releaser.ReferenceCount == 1)
-            {
-                TryRemove(releaser.Key, out _);
-                releaser.IsNotInUse = true;
-                Monitor.Exit(releaser);
-                releaser.SemaphoreSlim.Release();
-                return;
-            }
-
-            --releaser.ReferenceCount;
-            Monitor.Exit(releaser);
-        }
-
+        // Keep our reference until the permit is restored. Otherwise a cancelling waiter
+        // could drop the last reference and return the releaser to the pool too early.
         releaser.SemaphoreSlim.Release();
+        ReleaseWithoutSemaphoreRelease(releaser);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
