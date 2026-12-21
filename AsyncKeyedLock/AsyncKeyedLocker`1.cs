@@ -2089,53 +2089,22 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     /// <returns><see langword="true"/> if the key is in use; otherwise, false.</returns>
     public bool IsInUse(TKey key)
     {
-        if (!_dictionary.TryGetValue(key, out var result))
+        if (!_dictionary.TryGetValue(key, out var releaser))
         {
             return false;
         }
 
-        if (_dictionary.PoolingEnabled)
+        if (!_dictionary.PoolingEnabled)
         {
-            TKey currentKey;
-#if NET9_0_OR_GREATER
-            var gate = result.Lock!;
-            gate.Enter();
-#else
-            Monitor.Enter(result);
-#endif
-            try
-            {
-                if (result.IsNotInUse)
-                {
-                    return false;
-                }
-
-                currentKey = result.Key;
-            }
-            finally
-            {
-#if NET9_0_OR_GREATER
-                gate.Exit();
-#else
-                Monitor.Exit(result);
-#endif
-            }
-
-            return (!typeof(TKey).IsValueType && ReferenceEquals(currentKey, key)) ||
-                _dictionary.KeysEqual(currentKey, key);
-        }
-        else
-        {
-            Monitor.Enter(result);
-            if (result.IsNotInUse)
-            {
-                Monitor.Exit(result);
-                return false;
-            }
-
-            Monitor.Exit(result);
+            return releaser.ReferenceCount != 0;
         }
 
+        if (!releaser.TryIncrement(key))
+        {
+            return false;
+        }
+
+        _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
         return true;
     }
 
@@ -2173,28 +2142,14 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
             return releaser.SemaphoreSlim.CurrentCount;
         }
 
-        // Capture the key and count together before the releaser can be recycled.
-        // Run the key comparer outside the lock because it can invoke user code.
-        TKey currentKey;
-        int currentCount;
-#if NET9_0_OR_GREATER
-        lock (releaser.Lock!)
-#else
-        lock (releaser)
-#endif
+        if (!releaser.TryIncrement(key))
         {
-            if (releaser.IsNotInUse)
-            {
-                return MaxCount;
-            }
-
-            currentKey = releaser.Key;
-            currentCount = releaser.SemaphoreSlim.CurrentCount;
+            return MaxCount;
         }
 
-        bool sameKey = (!typeof(TKey).IsValueType && ReferenceEquals(currentKey, key)) ||
-            _dictionary.KeysEqual(currentKey, key);
-        return sameKey ? currentCount : MaxCount;
+        int count = releaser.SemaphoreSlim.CurrentCount;
+        _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
+        return count;
     }
 
     /// <summary>

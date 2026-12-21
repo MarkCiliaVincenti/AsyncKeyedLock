@@ -27,24 +27,10 @@ internal sealed class AsyncKeyedLockPool<TKey> : IDisposable
             new SemaphoreSlim(asyncKeyedLockDictionary.MaxCount, asyncKeyedLockDictionary.MaxCount),
             asyncKeyedLockDictionary);
 
-        if (initialFill < 0)
+        int count = initialFill < 0 ? capacity : Math.Min(initialFill, capacity);
+        for (int i = 0; i < count; ++i)
         {
-            for (int i = 0; i < capacity; ++i)
-            {
-                var releaser = _objectGenerator(default!);
-                releaser.IsNotInUse = true;
-                _objects.Add(releaser);
-            }
-        }
-        else
-        {
-            initialFill = Math.Min(initialFill, capacity);
-            for (int i = 0; i < initialFill; ++i)
-            {
-                var releaser = _objectGenerator(default!);
-                releaser.IsNotInUse = true;
-                _objects.Add(releaser);
-            }
+            _objects.Add(_objectGenerator(default!));
         }
     }
 

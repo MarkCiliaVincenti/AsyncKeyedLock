@@ -2,7 +2,6 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
-using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading;
 
@@ -18,41 +17,17 @@ namespace AsyncKeyedLock;
 public sealed class AsyncKeyedLockReleaser<TKey> : IDisposable
     where TKey : notnull
 {
-#if NET9_0_OR_GREATER
-    private readonly Lock? _lock;
-#endif
     private readonly SemaphoreSlim _semaphoreSlim;
     private readonly AsyncKeyedLockDictionary<TKey> _dictionary;
     private TKey _key;
-    private int _referenceCount = 1;
-
-    // Publishing a pooled releaser as in use also publishes its new key.
-    private volatile bool _isNotInUse;
+    private int _referenceCount;
 
     internal AsyncKeyedLockReleaser(TKey key, SemaphoreSlim semaphoreSlim, AsyncKeyedLockDictionary<TKey> dictionary)
     {
         _key = key;
         _semaphoreSlim = semaphoreSlim;
         _dictionary = dictionary;
-#if NET9_0_OR_GREATER
-        if (dictionary.PoolingEnabled)
-        {
-            _lock = new();
-        }
-#endif
-    }
-
-#if NET9_0_OR_GREATER
-    internal Lock? Lock
-    {
-        get => _lock;
-    }
-#endif
-
-    internal bool IsNotInUse
-    {
-        get => _isNotInUse;
-        set => _isNotInUse = value;
+        _referenceCount = dictionary.PoolingEnabled ? 0 : 1;
     }
 
     /// <summary>
@@ -67,81 +42,63 @@ public sealed class AsyncKeyedLockReleaser<TKey> : IDisposable
     /// <summary>
     /// Gets the number of threads processing or waiting to process for the specific <see cref="Key"/>.
     /// </summary>
-    public int ReferenceCount
-    {
-        get => _referenceCount;
-        internal set => _referenceCount = value;
-    }
+    public int ReferenceCount => Volatile.Read(ref _referenceCount);
 
     /// <summary>
     /// Gets the exposed <see cref="SemaphoreSlim"/> instance used to limit the number of threads that can access the lock concurrently.
     /// </summary>
     public SemaphoreSlim SemaphoreSlim => _semaphoreSlim;
 
+    // A rented object stays at zero until it wins insertion. A stale lookup
+    // must never be able to acquire a candidate that might lose that race.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal bool TryIncrement(TKey key)
+    internal void Activate() => Volatile.Write(ref _referenceCount, 1);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool DropReference() => Interlocked.Decrement(ref _referenceCount) == 0;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool TryAddReference()
     {
-#if NET9_0_OR_GREATER
-        var gate = _lock!;
-        if (gate.TryEnter())
-#else
-        if (Monitor.TryEnter(this))
-#endif
+        int count = Volatile.Read(ref _referenceCount);
+        while (count > 0)
         {
-            TKey currentKey;
-            try
+            if (count == int.MaxValue)
             {
-                if (IsNotInUse)
-                {
-                    return false;
-                }
-
-                // The releaser may have been recycled after the dictionary lookup.
-                currentKey = _key;
-                if (!typeof(TKey).IsValueType && ReferenceEquals(currentKey, key))
-                {
-                    ++_referenceCount;
-                    return true;
-                }
-
-                if (!_dictionary._compareOutsideLock)
-                {
-                    // Custom value-type comparers always run outside the lock.
-                    bool keysEqual = typeof(TKey).IsValueType
-                        ? EqualityComparer<TKey>.Default.Equals(currentKey, key)
-                        : _dictionary._keyComparer.Equals(currentKey, key);
-                    if (keysEqual)
-                    {
-                        ++_referenceCount;
-                    }
-
-                    return keysEqual;
-                }
-
-                // Keep this binding alive while the comparer runs outside the lock.
-                ++_referenceCount;
-            }
-            finally
-            {
-#if NET9_0_OR_GREATER
-                gate.Exit();
-#else
-                Monitor.Exit(this);
-#endif
+                throw new InvalidOperationException("The maximum number of lock references has been reached.");
             }
 
-            return CompleteIncrement(currentKey, key);
+            int previous = Interlocked.CompareExchange(ref _referenceCount, count + 1, count);
+            if (previous == count)
+            {
+                return true;
+            }
+
+            count = previous;
         }
 
         return false;
     }
 
-    private bool CompleteIncrement(TKey currentKey, TKey key)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool TryIncrement(TKey key)
+    {
+        if (!TryAddReference())
+        {
+            return false;
+        }
+
+        // Pin the binding before reading its key. It may have been recycled
+        // between the dictionary lookup and the successful increment.
+        return (!typeof(TKey).IsValueType && ReferenceEquals(_key, key)) || CompleteIncrement(key);
+    }
+
+    private bool CompleteIncrement(TKey key)
     {
         bool keysEqual = false;
         try
         {
-            keysEqual = _dictionary.KeysEqual(currentKey, key);
+            keysEqual = _dictionary.KeysEqual(_key, key);
             return keysEqual;
         }
         finally
@@ -151,25 +108,6 @@ public sealed class AsyncKeyedLockReleaser<TKey> : IDisposable
                 _dictionary.ReleaseWithoutSemaphoreRelease(this);
             }
         }
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal bool TryIncrementNoPooling()
-    {
-        if (Monitor.TryEnter(this))
-        {
-            if (IsNotInUse) // rare race condition
-            {
-                Monitor.Exit(this);
-                return false;
-            }
-
-            ++_referenceCount;
-            Monitor.Exit(this);
-            return true;
-        }
-
-        return false;
     }
 
     /// <summary>
