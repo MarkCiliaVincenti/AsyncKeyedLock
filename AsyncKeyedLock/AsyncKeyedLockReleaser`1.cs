@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading;
 
@@ -22,12 +23,12 @@ public sealed class AsyncKeyedLockReleaser<TKey> : IDisposable
     private TKey _key;
     private int _referenceCount;
 
-    internal AsyncKeyedLockReleaser(TKey key, SemaphoreSlim semaphoreSlim, AsyncKeyedLockDictionary<TKey> dictionary)
+    internal AsyncKeyedLockReleaser(TKey key, SemaphoreSlim semaphoreSlim, AsyncKeyedLockDictionary<TKey> dictionary, int initialReferenceCount)
     {
         _key = key;
         _semaphoreSlim = semaphoreSlim;
         _dictionary = dictionary;
-        _referenceCount = dictionary.PoolingEnabled ? 0 : 1;
+        _referenceCount = initialReferenceCount;
     }
 
     /// <summary>
@@ -90,7 +91,26 @@ public sealed class AsyncKeyedLockReleaser<TKey> : IDisposable
 
         // Pin the binding before reading its key. It may have been recycled
         // between the dictionary lookup and the successful increment.
-        return (!typeof(TKey).IsValueType && ReferenceEquals(_key, key)) || CompleteIncrement(key);
+        return (!typeof(TKey).IsValueType && ReferenceEquals(_key, key)) || ComparePinnedKey(key);
+    }
+
+    private bool ComparePinnedKey(TKey key)
+    {
+        if (!_dictionary.CanCompareDirectly)
+        {
+            return CompleteIncrement(key);
+        }
+
+        // Only ordinal strings and built-in value types reach this path.
+        bool matches = typeof(TKey).IsValueType
+            ? EqualityComparer<TKey>.Default.Equals(_key, key)
+            : string.Equals((string)(object)_key, (string)(object)key, StringComparison.Ordinal);
+        if (!matches)
+        {
+            _dictionary.ReleaseWithoutSemaphoreRelease(this);
+        }
+
+        return matches;
     }
 
     private bool CompleteIncrement(TKey key)

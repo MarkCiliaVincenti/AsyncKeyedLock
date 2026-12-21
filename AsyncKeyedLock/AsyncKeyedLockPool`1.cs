@@ -2,7 +2,6 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
-using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading;
 
@@ -14,34 +13,35 @@ internal sealed class AsyncKeyedLockPool<TKey> : IDisposable
 #if NET9_0_OR_GREATER
     private readonly Lock _lock = new();
 #endif
-    private readonly List<AsyncKeyedLockReleaser<TKey>> _objects;
-    private readonly Func<TKey, AsyncKeyedLockReleaser<TKey>> _objectGenerator;
-    private readonly int _capacity;
+    private readonly AsyncKeyedLockReleaser<TKey>?[] _objects;
+    private readonly AsyncKeyedLockDictionary<TKey> _dictionary;
+    private int _count;
 
     public AsyncKeyedLockPool(AsyncKeyedLockDictionary<TKey> asyncKeyedLockDictionary, int capacity, int initialFill = -1)
     {
-        _capacity = capacity;
-        _objects = [with(capacity)];
-        _objectGenerator = (key) => new AsyncKeyedLockReleaser<TKey>(
-            key,
-            new SemaphoreSlim(asyncKeyedLockDictionary.MaxCount, asyncKeyedLockDictionary.MaxCount),
-            asyncKeyedLockDictionary);
+        _objects = new AsyncKeyedLockReleaser<TKey>[capacity];
+        _dictionary = asyncKeyedLockDictionary;
 
-        int count = initialFill < 0 ? capacity : Math.Min(initialFill, capacity);
-        for (int i = 0; i < count; ++i)
+        _count = initialFill < 0 ? capacity : Math.Min(initialFill, capacity);
+        for (int i = 0; i < _count; ++i)
         {
-            _objects.Add(_objectGenerator(default!));
+            _objects[i] = CreateReleaser(default!);
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private AsyncKeyedLockReleaser<TKey> CreateReleaser(TKey key) =>
+        new(key, new SemaphoreSlim(_dictionary.MaxCount, _dictionary.MaxCount), _dictionary, initialReferenceCount: 0);
+
     public void Dispose()
     {
-        foreach (var releaser in _objects)
+        for (int i = 0; i < _count; ++i)
         {
-            releaser.SemaphoreSlim.Dispose();
+            _objects[i]!.SemaphoreSlim.Dispose();
+            _objects[i] = null;
         }
 
-        _objects.Clear();
+        _count = 0;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -52,11 +52,11 @@ internal sealed class AsyncKeyedLockPool<TKey> : IDisposable
 #else
         Monitor.Enter(_objects);
 #endif
-        if (_objects.Count > 0)
+        if (_count > 0)
         {
-            int lastPos = _objects.Count - 1;
-            var item = _objects[lastPos];
-            _objects.RemoveAt(lastPos);
+            int lastPos = --_count;
+            var item = _objects[lastPos]!;
+            _objects[lastPos] = null;
 #if NET9_0_OR_GREATER
             _lock.Exit();
 #else
@@ -71,7 +71,7 @@ internal sealed class AsyncKeyedLockPool<TKey> : IDisposable
         Monitor.Exit(_objects);
 #endif
 
-        return _objectGenerator(key);
+        return CreateReleaser(key);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -82,9 +82,9 @@ internal sealed class AsyncKeyedLockPool<TKey> : IDisposable
 #else
         Monitor.Enter(_objects);
 #endif
-        if (_objects.Count < _capacity)
+        if (_count < _objects.Length)
         {
-            _objects.Add(item);
+            _objects[_count++] = item;
         }
 #if NET9_0_OR_GREATER
         _lock.Exit();

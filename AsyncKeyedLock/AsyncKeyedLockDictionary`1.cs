@@ -15,7 +15,7 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
 #pragma warning disable SA1401 // Fields should be private
     internal readonly AsyncKeyedLockPool<TKey>? _pool;
 #pragma warning restore SA1401 // Fields should be private
-    private readonly IEqualityComparer<TKey>? _keyComparer;
+    private readonly IEqualityComparer<TKey> _keyComparer;
 
     public AsyncKeyedLockDictionary(AsyncKeyedLockOptions options)
     {
@@ -24,13 +24,14 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
             throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
         }
 
+        _keyComparer = EqualityComparer<TKey>.Default;
+        CanCompareDirectly = IsKnownComparer(_keyComparer);
         MaxCount = options.MaxCount;
         if (options.PoolSize <= 0)
         {
             return;
         }
 
-        PoolingEnabled = true;
         _pool = new AsyncKeyedLockPool<TKey>(this, options.PoolSize, options.PoolInitialFill);
     }
 
@@ -41,14 +42,14 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
             throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
         }
 
-        _keyComparer = comparer;
+        _keyComparer = comparer ?? EqualityComparer<TKey>.Default;
+        CanCompareDirectly = IsKnownComparer(_keyComparer);
         MaxCount = options.MaxCount;
         if (options.PoolSize <= 0)
         {
             return;
         }
 
-        PoolingEnabled = true;
         _pool = new AsyncKeyedLockPool<TKey>(this, options.PoolSize, options.PoolInitialFill);
     }
 
@@ -59,13 +60,14 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
             throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
         }
 
+        _keyComparer = EqualityComparer<TKey>.Default;
+        CanCompareDirectly = IsKnownComparer(_keyComparer);
         MaxCount = options.MaxCount;
         if (options.PoolSize <= 0)
         {
             return;
         }
 
-        PoolingEnabled = true;
         _pool = new AsyncKeyedLockPool<TKey>(this, options.PoolSize, options.PoolInitialFill);
     }
 
@@ -76,51 +78,68 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
             throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
         }
 
-        _keyComparer = comparer;
+        _keyComparer = comparer ?? EqualityComparer<TKey>.Default;
+        CanCompareDirectly = IsKnownComparer(_keyComparer);
         MaxCount = options.MaxCount;
         if (options.PoolSize <= 0)
         {
             return;
         }
 
-        PoolingEnabled = true;
         _pool = new AsyncKeyedLockPool<TKey>(this, options.PoolSize, options.PoolInitialFill);
     }
 
     public int MaxCount { get; private set; }
-    public bool PoolingEnabled { get; }
+    public bool PoolingEnabled => _pool is not null;
+
+    internal bool CanCompareDirectly { get; }
+
+    private static bool IsKnownComparer(IEqualityComparer<TKey> comparer)
+    {
+        if (typeof(TKey) == typeof(string))
+        {
+            return ReferenceEquals(comparer, EqualityComparer<TKey>.Default) ||
+                ReferenceEquals(comparer, StringComparer.Ordinal);
+        }
+
+        // Even a default comparer can invoke user code for other types.
+        return (typeof(TKey).IsPrimitive || typeof(TKey).IsEnum || typeof(TKey) == typeof(Guid)) &&
+            ReferenceEquals(comparer, EqualityComparer<TKey>.Default);
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal bool KeysEqual(TKey x, TKey y) => _keyComparer is null
-        ? EqualityComparer<TKey>.Default.Equals(x, y)
-        : _keyComparer.Equals(x, y);
+    internal bool KeysEqual(TKey x, TKey y) => _keyComparer.Equals(x, y);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public AsyncKeyedLockReleaser<TKey> GetOrAdd(TKey key)
     {
-        if (TryGetValue(key, out var existing) &&
-            (PoolingEnabled ? existing.TryIncrement(key) : existing.TryAddReference()))
+        if (PoolingEnabled)
         {
-            return existing;
-        }
-
-        var candidate = _pool is null
-            ? new AsyncKeyedLockReleaser<TKey>(key, new SemaphoreSlim(MaxCount, MaxCount), this)
-            : _pool.GetObject(key);
-        if (TryAdd(key, candidate))
-        {
-            if (PoolingEnabled)
+            if (TryGetValue(key, out var existing) && existing.TryIncrement(key))
             {
-                candidate.Activate();
+                return existing;
             }
 
-            return candidate;
+            var candidate = _pool!.GetObject(key);
+            if (TryAdd(key, candidate))
+            {
+                candidate.Activate();
+                return candidate;
+            }
+
+            return AddOrJoinPooled(key, candidate);
         }
 
-        return AddOrJoin(key, candidate);
+        if (TryGetValue(key, out var unpooled) && unpooled.TryAddReference())
+        {
+            return unpooled;
+        }
+
+        var created = new AsyncKeyedLockReleaser<TKey>(key, new SemaphoreSlim(MaxCount, MaxCount), this, initialReferenceCount: 1);
+        return TryAdd(key, created) ? created : AddOrJoinUnpooled(key, created);
     }
 
-    private AsyncKeyedLockReleaser<TKey> AddOrJoin(TKey key, AsyncKeyedLockReleaser<TKey> candidate)
+    private AsyncKeyedLockReleaser<TKey> AddOrJoinPooled(TKey key, AsyncKeyedLockReleaser<TKey> candidate)
     {
         SpinWait spinner = default;
         while (true)
@@ -128,21 +147,32 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
             var entry = GetOrAdd(key, candidate);
             if (ReferenceEquals(entry, candidate))
             {
-                if (PoolingEnabled)
-                {
-                    candidate.Activate();
-                }
-
+                candidate.Activate();
                 return candidate;
             }
 
-            if (PoolingEnabled ? entry.TryIncrement(key) : entry.TryAddReference())
+            if (entry.TryIncrement(key))
             {
-                _pool?.PutObject(candidate);
+                _pool!.PutObject(candidate);
                 return entry;
             }
 
             // The winning thread is publishing or removing the entry.
+            spinner.SpinOnce();
+        }
+    }
+
+    private AsyncKeyedLockReleaser<TKey> AddOrJoinUnpooled(TKey key, AsyncKeyedLockReleaser<TKey> candidate)
+    {
+        SpinWait spinner = default;
+        while (true)
+        {
+            var entry = GetOrAdd(key, candidate);
+            if (ReferenceEquals(entry, candidate) || entry.TryAddReference())
+            {
+                return entry;
+            }
+
             spinner.SpinOnce();
         }
     }

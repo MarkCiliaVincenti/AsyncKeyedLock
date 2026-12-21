@@ -122,6 +122,147 @@ public class ReferenceTests
         Assert.Empty(index);
     }
 
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    [InlineData(1, true)]
+    public void InsertionRaceJoinsWinnerOrPublishesCandidate(int poolSize, bool retireWinner)
+    {
+        var comparer = new LookupComparer();
+        using var locker = new AsyncKeyedLocker<string>(new AsyncKeyedLockOptions(2, poolSize), comparer);
+        IDisposable? winner = null;
+
+        // Insert X after the initial miss, when TryAdd hashes the candidate.
+        // On the retry, either join X or remove it before GetOrAdd runs.
+        comparer.OnHash = () => comparer.OnHash = () =>
+        {
+            winner = locker.Lock("X");
+            if (retireWinner)
+            {
+                comparer.OnHash = winner.Dispose;
+            }
+        };
+
+        try
+        {
+            using var acquired = locker.LockOrNull("x", 0);
+            Assert.NotNull(winner);
+            Assert.NotNull(acquired);
+            Assert.Equal(!retireWinner, ReferenceEquals(winner, acquired));
+            Assert.Same(acquired, locker.Index["X"]);
+            Assert.Equal(retireWinner ? 1 : 2, locker.Index["X"].ReferenceCount);
+            Assert.Equal(retireWinner ? 1 : 0, locker.GetCurrentCount("x"));
+        }
+        finally
+        {
+            if (!retireWinner)
+            {
+                winner?.Dispose();
+            }
+        }
+
+        Assert.Empty(locker.Index);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void PooledCandidatesStayInactiveUntilPublished(int initialFill)
+    {
+        using var locker = new AsyncKeyedLocker<int>(new AsyncKeyedLockOptions(poolSize: 1, poolInitialFill: initialFill));
+        var pool = locker._dictionary._pool!;
+        var candidate = pool.GetObject(1);
+        Assert.Equal(0, candidate.ReferenceCount);
+        Assert.False(candidate.TryAddReference());
+        pool.PutObject(candidate);
+        using var acquired = locker.Lock(1);
+        Assert.Same(candidate, acquired);
+        Assert.Equal(1, candidate.ReferenceCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DistinctOrdinalStringsShareOnlyEqualKeys(bool explicitComparer)
+    {
+        var options = new AsyncKeyedLockOptions(2, 1);
+        using var locker = explicitComparer
+            ? new AsyncKeyedLocker<string>(options, StringComparer.Ordinal)
+            : new AsyncKeyedLocker<string>(options);
+        var key = new string('a', 64);
+        var equal = new string('a', 64);
+        Assert.NotSame(key, equal);
+        using var first = locker.Lock(key);
+        using var second = locker.LockOrNull(equal, 0);
+        using var other = locker.LockOrNull(new string('A', 64), 0);
+        Assert.Same(first, second);
+        Assert.NotNull(other);
+        Assert.NotSame(first, other);
+        Assert.Equal(2, locker.Index[key].ReferenceCount);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void BoundedPoolReusesOnlyReturnedEntries(int initialFill)
+    {
+        using var locker = new AsyncKeyedLocker<string>(new AsyncKeyedLockOptions(1, 2, initialFill));
+        var first = locker.Lock("A");
+        var second = locker.Lock("B");
+        var overflow = locker.Lock("C");
+        first.Dispose();
+        second.Dispose();
+        overflow.Dispose();
+
+        using var next = locker.Lock("D");
+        using var last = locker.Lock("E");
+        using var fresh = locker.Lock("F");
+        Assert.Same(second, next);
+        Assert.Same(first, last);
+        Assert.NotSame(overflow, fresh);
+        Assert.NotSame(next, fresh);
+        Assert.NotSame(last, fresh);
+    }
+
+    [Fact]
+    public void DefaultGuidComparerRejectsStaleKey()
+    {
+        using var locker = new AsyncKeyedLocker<Guid>(new AsyncKeyedLockOptions(2, 1));
+        var key = Guid.NewGuid();
+        var first = locker.Lock(key);
+        first.Dispose();
+        using var next = locker.Lock(Guid.Empty);
+        var current = locker.Index[Guid.Empty];
+        Assert.Same(first, current);
+        Assert.False(current.TryIncrement(key));
+        Assert.Equal(1, current.ReferenceCount);
+        using var second = locker.LockOrNull(Guid.Empty, 0);
+        Assert.Same(current, second);
+    }
+
+    [Fact]
+    public void ThrowingDefaultEqualityDropsTemporaryReference()
+    {
+        using var locker = new AsyncKeyedLocker<ThrowingKey>(new AsyncKeyedLockOptions(poolSize: 1));
+        var key = new ThrowingKey();
+        using var holder = locker.Lock(key);
+        var current = locker.Index[key];
+        Assert.Throws<InvalidOperationException>(() => current.TryIncrement(new ThrowingKey()));
+        Assert.Equal(1, current.ReferenceCount);
+    }
+
+    private sealed class ThrowingKey : IEquatable<ThrowingKey>
+    {
+        public bool Equals(ThrowingKey? other) => ReferenceEquals(this, other) ? true : throw new InvalidOperationException();
+
+        public override bool Equals(object? obj) => obj is ThrowingKey key && Equals(key);
+
+        public override int GetHashCode() => 0;
+    }
+
     private sealed class LookupComparer : IEqualityComparer<string>
     {
         public Action? OnHash { get; set; }
