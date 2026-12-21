@@ -2,20 +2,22 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
+using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 
 namespace AsyncKeyedLock;
 
-internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey, AsyncKeyedLockReleaser<TKey>>, IDisposable
+internal sealed class AsyncKeyedLockDictionary<TKey> :
+    ConcurrentDictionary<TKey, AsyncKeyedLockEntry<TKey>>,
+    IReadOnlyDictionary<TKey, AsyncKeyedLockReleaser<TKey>>, IDisposable
     where TKey : notnull
 {
 #pragma warning disable SA1401 // Fields should be private
     internal readonly AsyncKeyedLockPool<TKey>? _pool;
-    internal readonly IEqualityComparer<TKey> _keyComparer;
-    internal readonly bool _compareOutsideLock;
 #pragma warning restore SA1401 // Fields should be private
 
     public AsyncKeyedLockDictionary(AsyncKeyedLockOptions options)
@@ -25,14 +27,12 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
             throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
         }
 
-        _keyComparer = GetKeyComparer(null, out _compareOutsideLock);
         MaxCount = options.MaxCount;
         if (options.PoolSize <= 0)
         {
             return;
         }
 
-        PoolingEnabled = true;
         _pool = new AsyncKeyedLockPool<TKey>(this, options.PoolSize, options.PoolInitialFill);
     }
 
@@ -43,14 +43,12 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
             throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
         }
 
-        _keyComparer = GetKeyComparer(comparer, out _compareOutsideLock);
         MaxCount = options.MaxCount;
         if (options.PoolSize <= 0)
         {
             return;
         }
 
-        PoolingEnabled = true;
         _pool = new AsyncKeyedLockPool<TKey>(this, options.PoolSize, options.PoolInitialFill);
     }
 
@@ -61,14 +59,12 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
             throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
         }
 
-        _keyComparer = GetKeyComparer(null, out _compareOutsideLock);
         MaxCount = options.MaxCount;
         if (options.PoolSize <= 0)
         {
             return;
         }
 
-        PoolingEnabled = true;
         _pool = new AsyncKeyedLockPool<TKey>(this, options.PoolSize, options.PoolInitialFill);
     }
 
@@ -79,88 +75,81 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
             throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
         }
 
-        _keyComparer = GetKeyComparer(comparer, out _compareOutsideLock);
         MaxCount = options.MaxCount;
         if (options.PoolSize <= 0)
         {
             return;
         }
 
-        PoolingEnabled = true;
         _pool = new AsyncKeyedLockPool<TKey>(this, options.PoolSize, options.PoolInitialFill);
     }
 
     public int MaxCount { get; private set; }
-    public bool PoolingEnabled { get; internal set; }
 
-    private static IEqualityComparer<TKey> GetKeyComparer(IEqualityComparer<TKey>? comparer, out bool compareOutsideLock)
+    // Preserve the public Index view without allocating a wrapper per binding.
+    IEnumerable<TKey> IReadOnlyDictionary<TKey, AsyncKeyedLockReleaser<TKey>>.Keys => Keys;
+
+    IEnumerable<AsyncKeyedLockReleaser<TKey>> IReadOnlyDictionary<TKey, AsyncKeyedLockReleaser<TKey>>.Values
+        => Values.Select(static entry => entry.Releaser);
+
+    AsyncKeyedLockReleaser<TKey> IReadOnlyDictionary<TKey, AsyncKeyedLockReleaser<TKey>>.this[TKey key] => this[key].Releaser;
+
+    bool IReadOnlyDictionary<TKey, AsyncKeyedLockReleaser<TKey>>.TryGetValue(TKey key, out AsyncKeyedLockReleaser<TKey> value)
     {
-        bool usesDefault = comparer is null || ReferenceEquals(comparer, EqualityComparer<TKey>.Default);
-        // Even a default comparer can call user code through a key's equality implementation.
-        compareOutsideLock = typeof(TKey) == typeof(string)
-            ? !usesDefault && !ReferenceEquals(comparer, StringComparer.Ordinal) &&
-                !ReferenceEquals(comparer, StringComparer.OrdinalIgnoreCase)
-            : !usesDefault || !(typeof(TKey).IsPrimitive || typeof(TKey).IsEnum);
-
-        return comparer ?? EqualityComparer<TKey>.Default;
+        bool found = TryGetValue(key, out var entry);
+        value = entry.Releaser;
+        return found;
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal bool KeysEqual(TKey x, TKey y) => _keyComparer.Equals(x, y);
+    IEnumerator<KeyValuePair<TKey, AsyncKeyedLockReleaser<TKey>>> IEnumerable<KeyValuePair<TKey, AsyncKeyedLockReleaser<TKey>>>.GetEnumerator()
+    {
+        foreach (var pair in this)
+        {
+            yield return new KeyValuePair<TKey, AsyncKeyedLockReleaser<TKey>>(pair.Key, pair.Value.Releaser);
+        }
+    }
+
+    IEnumerator IEnumerable.GetEnumerator() => ((IEnumerable<KeyValuePair<TKey, AsyncKeyedLockReleaser<TKey>>>)this).GetEnumerator();
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public AsyncKeyedLockReleaser<TKey> GetOrAdd(TKey key)
     {
-        if (PoolingEnabled)
+        if (TryGetValue(key, out var existing) && existing.TryAddReference())
         {
-            if (TryGetValue(key, out var releaser) && releaser.TryIncrement(key))
-            {
-                return releaser;
-            }
-
-            var releaserToAdd = _pool!.GetObject(key);
-            if (TryAdd(key, releaserToAdd))
-            {
-                releaserToAdd.IsNotInUse = false;
-                return releaserToAdd;
-            }
-
-            while (true)
-            {
-                releaser = GetOrAdd(key, releaserToAdd);
-                if (ReferenceEquals(releaser, releaserToAdd))
-                {
-                    releaserToAdd.IsNotInUse = false;
-                    return releaser;
-                }
-
-                if (releaser.TryIncrement(key))
-                {
-                    releaserToAdd.IsNotInUse = true;
-                    _pool.PutObject(releaserToAdd);
-                    return releaser;
-                }
-            }
+            return existing.Releaser;
         }
 
-        if (TryGetValue(key, out var releaserNoPooling) && releaserNoPooling.TryIncrementNoPooling())
-        {
-            return releaserNoPooling;
-        }
+        var candidate = _pool is null
+            ? new AsyncKeyedLockReleaser<TKey>(key, new SemaphoreSlim(MaxCount, MaxCount), this)
+            : _pool.GetObject(key);
+        var entry = candidate.CreateEntry();
+        return TryAdd(key, entry) ? candidate : AddOrJoin(key, entry);
+    }
 
-        var releaserToAddNoPooling = new AsyncKeyedLockReleaser<TKey>(key, new SemaphoreSlim(MaxCount, MaxCount), this);
-        if (TryAdd(key, releaserToAddNoPooling))
-        {
-            return releaserToAddNoPooling;
-        }
-
+    private AsyncKeyedLockReleaser<TKey> AddOrJoin(TKey key, AsyncKeyedLockEntry<TKey> candidate)
+    {
+        SpinWait spinner = default;
         while (true)
         {
-            releaserNoPooling = GetOrAdd(key, releaserToAddNoPooling);
-            if (ReferenceEquals(releaserNoPooling, releaserToAddNoPooling) || releaserNoPooling.TryIncrementNoPooling())
+            var entry = GetOrAdd(key, candidate);
+            if (ReferenceEquals(entry.Releaser, candidate.Releaser))
             {
-                return releaserNoPooling;
+                return candidate.Releaser;
             }
+
+            if (entry.TryAddReference())
+            {
+                // A losing candidate was never published, so it needs no removal.
+                candidate.Releaser.DropReference();
+                if (candidate.Generation != int.MaxValue)
+                {
+                    _pool?.PutObject(candidate.Releaser);
+                }
+
+                return entry.Releaser;
+            }
+
+            spinner.SpinOnce();
         }
     }
 
@@ -176,49 +165,16 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ReleaseWithoutSemaphoreRelease(AsyncKeyedLockReleaser<TKey> releaser)
     {
-        if (PoolingEnabled)
+        long state = releaser.DropReference();
+        if ((int)state == 0)
         {
-#if NET9_0_OR_GREATER
-            releaser.Lock!.Enter();
-#else
-            Monitor.Enter(releaser);
-#endif
-
-            if (releaser.ReferenceCount == 1)
+            TryRemove(releaser.Key, out _);
+            // Never wrap a generation. Even an arbitrarily delayed lookup
+            // must not be able to acquire a later binding of this object.
+            if ((int)(state >> 32) != int.MaxValue)
             {
-                releaser.IsNotInUse = true;
-#if NET9_0_OR_GREATER
-                releaser.Lock.Exit();
-#else
-                Monitor.Exit(releaser);
-#endif
-                // Removing the entry can call user code through its comparer.
-                TryRemove(releaser.Key, out _);
-                _pool!.PutObject(releaser);
-                return;
+                _pool?.PutObject(releaser);
             }
-
-            --releaser.ReferenceCount;
-#if NET9_0_OR_GREATER
-            releaser.Lock.Exit();
-#else
-            Monitor.Exit(releaser);
-#endif
-        }
-        else
-        {
-            Monitor.Enter(releaser);
-
-            if (releaser.ReferenceCount == 1)
-            {
-                TryRemove(releaser.Key, out _);
-                releaser.IsNotInUse = true;
-                Monitor.Exit(releaser);
-                return;
-            }
-
-            --releaser.ReferenceCount;
-            Monitor.Exit(releaser);
         }
     }
 

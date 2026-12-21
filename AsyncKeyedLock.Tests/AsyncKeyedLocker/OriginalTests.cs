@@ -333,47 +333,20 @@ public class OriginalTests
         Assert.Equal(120, await Factorial(5));
     }
 
-    [Fact]
-    public void IsInUseRaceConditionCoverage()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void RetiredReleaserCannotBeReactivatedByLookup(int poolSize)
     {
-        using var asyncKeyedLocker = new AsyncKeyedLocker<string>(o => o.PoolSize = 1);
-        var releaser = asyncKeyedLocker._dictionary._pool!.GetObject("test");
-        asyncKeyedLocker._dictionary._pool.PutObject(releaser);
-        asyncKeyedLocker.Lock("test");
-        releaser.IsNotInUse = true; // internal
-        Assert.False(asyncKeyedLocker.IsInUse("test"));
-        asyncKeyedLocker._dictionary.PoolingEnabled = false; // internal
-        Assert.False(asyncKeyedLocker.IsInUse("test"));
-    }
-
-    [Fact]
-    public void IsInUseKeyChangeRaceConditionCoverage()
-    {
-        using var asyncKeyedLocker = new AsyncKeyedLocker<string>(o => o.PoolSize = 1);
-        var releaser = asyncKeyedLocker._dictionary._pool!.GetObject("test");
-        asyncKeyedLocker._dictionary._pool.PutObject(releaser);
-        asyncKeyedLocker.Lock("test");
-        releaser.Key = "test2"; // internal
-        Assert.False(asyncKeyedLocker.IsInUse("test"));
-        asyncKeyedLocker._dictionary.PoolingEnabled = false; // internal
-        Assert.True(asyncKeyedLocker.IsInUse("test"));
-    }
-
-    [Fact]
-    public void TryIncrementNoPoolingCoverage()
-    {
-        using var asyncKeyedLocker = new AsyncKeyedLocker<string>(o => o.PoolSize = 0);
-        var releaser = (AsyncKeyedLockReleaser<string>)asyncKeyedLocker.Lock("test");
-        releaser.IsNotInUse = true;
-        using var timer = new System.Timers.Timer(1000);
-        timer.Elapsed += (_, _) => { releaser.Dispose(); };
-        timer.Start();
-        using (asyncKeyedLocker.Lock("test"))
-        {
-            Assert.True(asyncKeyedLocker.IsInUse("test"));
-        }
-
-        Assert.False(asyncKeyedLocker.IsInUse("test"));
+        using var locker = new AsyncKeyedLocker<string>(new AsyncKeyedLockOptions(poolSize: poolSize));
+        var entry = (AsyncKeyedLockReleaser<string>)locker.Lock("test");
+        var binding = locker._dictionary["test"];
+        entry.Dispose();
+        Assert.False(binding.TryAddReference());
+        Assert.False(locker.IsInUse("test"));
+        using var next = locker.LockOrNull("test", 0);
+        Assert.NotNull(next);
+        Assert.True(locker.IsInUse("test"));
     }
 
     [Fact]
@@ -428,9 +401,8 @@ public class OriginalTests
         Assert.Same(recycled, second);
         Assert.False(locker.IsInUse("first"));
         Assert.True(locker.IsInUse("SECOND"));
-        Assert.False(recycled.TryIncrement("first"));
-        Assert.True(second.TryIncrement("SECOND"));
-        second.Dispose(false);
+        Assert.False(locker._dictionary.ContainsKey("first"));
+        Assert.Same(second, locker.Index["SECOND"]);
 
         using var equivalent = locker.LockOrNull("SECOND", 0);
         Assert.Same(second, equivalent);
@@ -444,9 +416,8 @@ public class OriginalTests
         using var first = (AsyncKeyedLockReleaser<int>)locker.Lock(1);
         Assert.False(locker.IsInUse(2));
         Assert.True(locker.IsInUse(3));
-        Assert.False(first.TryIncrement(2));
-        Assert.True(first.TryIncrement(3));
-        first.Dispose(false);
+        Assert.False(locker._dictionary.ContainsKey(2));
+        Assert.Same(first, locker.Index[3]);
 
         using var equivalent = locker.LockOrNull(3, 0);
         Assert.Same(first, equivalent);
@@ -457,18 +428,14 @@ public class OriginalTests
     {
         var comparer = new CallbackComparer<string>(
             static (x, y) => ReferenceEquals(x, y) ? true : throw new InvalidOperationException(),
-            StringComparer.Ordinal.GetHashCode);
+            static _ => 0);
         using var locker = new AsyncKeyedLocker<string>(new AsyncKeyedLockOptions(1, 1), comparer);
         using var releaser = (AsyncKeyedLockReleaser<string>)locker.Lock("key");
 
-        Assert.Throws<InvalidOperationException>(() => releaser.TryIncrement("other"));
+        Assert.Throws<InvalidOperationException>(() => locker.LockOrNull("other", 0));
         Assert.Equal(1, releaser.ReferenceCount);
         Assert.True(locker.IsInUse("key"));
-#if NET9_0_OR_GREATER
-        Assert.False(releaser.Lock!.IsHeldByCurrentThread);
-#else
         Assert.False(Monitor.IsEntered(releaser));
-#endif
     }
 
     [Theory]
@@ -483,7 +450,7 @@ public class OriginalTests
         var comparer = new CallbackComparer<string>(
             (x, y) =>
             {
-                if (!ReferenceEquals(x, y) && Interlocked.Increment(ref distinctComparisons) == 2)
+                if (!ReferenceEquals(x, y) && Interlocked.Increment(ref distinctComparisons) == 1)
                 {
                     comparing.SetResult(true);
                     Assert.True(applicationLockHeld.Wait(TimeSpan.FromSeconds(5)));
@@ -522,40 +489,25 @@ public class OriginalTests
     }
 
     [Fact]
-    public async Task PooledReleaserRetiresWhenUnmatchedComparisonDropsLastReference()
+    public void EquivalentKeysOnlyRequireOneComparisonPerLookup()
     {
-        var comparing = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var finishComparison = new ManualResetEventSlim();
+        int comparisons = 0;
         var comparer = new CallbackComparer<string>(
             (x, y) =>
             {
-                if (y == "other")
-                {
-                    comparing.SetResult(true);
-                    Assert.True(finishComparison.Wait(TimeSpan.FromSeconds(5)));
-                }
-
-                return StringComparer.Ordinal.Equals(x, y);
+                ++comparisons;
+                return StringComparer.OrdinalIgnoreCase.Equals(x, y);
             },
-            static key => StringComparer.Ordinal.GetHashCode(key));
-        using var locker = new AsyncKeyedLocker<string>(new AsyncKeyedLockOptions(1, 1), comparer);
-        var first = (AsyncKeyedLockReleaser<string>)await locker.LockAsync("key");
-        var comparison = Task.Run(() => first.TryIncrement("other"));
-        try
-        {
-            await comparing.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            first.Dispose();
-            Assert.Same(first, locker.Index["key"]);
-        }
-        finally
-        {
-            finishComparison.Set();
-        }
-
-        Assert.False(await comparison.WaitAsync(TimeSpan.FromSeconds(5)));
-        Assert.Empty(locker.Index);
-        using var next = await locker.LockAsync("next");
-        Assert.Same(first, next);
+            static key => StringComparer.OrdinalIgnoreCase.GetHashCode(key));
+        using var locker = new AsyncKeyedLocker<string>(new AsyncKeyedLockOptions(2, 1), comparer);
+        using var first = locker.Lock("key");
+        using var second = locker.LockOrNull("KEY", 0);
+        Assert.Same(first, second);
+        Assert.Equal(1, comparisons);
+        Assert.True(locker.IsInUse("KEY"));
+        Assert.Equal(2, comparisons);
+        Assert.Equal(0, locker.GetCurrentCount("KEY"));
+        Assert.Equal(3, comparisons);
     }
 
     [Fact]
