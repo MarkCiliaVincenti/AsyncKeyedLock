@@ -7,10 +7,12 @@
     <PackageProjectUrl>https://github.com/MarkCiliaVincenti/AsyncKeyedLock</PackageProjectUrl>
     <Copyright>MIT</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Version>9.0.0-alpha.1</Version>
+    <Version>9.0.0-alpha.4</Version>
     <Nullable>Enable</Nullable>
     <PackageIcon>logo.png</PackageIcon>
-    <PackageReleaseNotes>Added a dedicated .NET 10 target.
+    <PackageReleaseNotes>Use atomic reference counts and a pool-wide reuse counter to skip redundant key comparisons when no releasers have been returned during lookup.
+
+Added a dedicated .NET 10 target.
 
 - Fixed a pooling race that could cause LockOrNull to return null for an unrelated, unlocked key during release or cancellation.
 - Fixed keyed counts when a pooled releaser is reused. GetRemainingCount now excludes queued waiters, and GetCurrentCount reports available permits without going negative.
@@ -21,8 +23,8 @@
     <PackageTags>async,lock,key,keyed,semaphore,striped,dictionary,concurrentdictionary,pooling,duplicate,synchronization</PackageTags>
     <RepositoryType>git</RepositoryType>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
-    <AssemblyVersion>8.9.9.1</AssemblyVersion>
-    <FileVersion>8.9.9.1</FileVersion>
+    <AssemblyVersion>8.9.9.4</AssemblyVersion>
+    <FileVersion>8.9.9.4</FileVersion>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

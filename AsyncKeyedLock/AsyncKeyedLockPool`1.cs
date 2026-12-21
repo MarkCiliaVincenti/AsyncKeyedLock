@@ -17,6 +17,7 @@ internal sealed class AsyncKeyedLockPool<TKey> : IDisposable
     private readonly List<AsyncKeyedLockReleaser<TKey>> _objects;
     private readonly Func<TKey, AsyncKeyedLockReleaser<TKey>> _objectGenerator;
     private readonly int _capacity;
+    private long _reuseVersion;
 
     public AsyncKeyedLockPool(AsyncKeyedLockDictionary<TKey> asyncKeyedLockDictionary, int capacity, int initialFill = -1)
     {
@@ -27,26 +28,17 @@ internal sealed class AsyncKeyedLockPool<TKey> : IDisposable
             new SemaphoreSlim(asyncKeyedLockDictionary.MaxCount, asyncKeyedLockDictionary.MaxCount),
             asyncKeyedLockDictionary);
 
-        if (initialFill < 0)
+        int count = initialFill < 0 ? capacity : Math.Min(initialFill, capacity);
+        for (int i = 0; i < count; ++i)
         {
-            for (int i = 0; i < capacity; ++i)
-            {
-                var releaser = _objectGenerator(default!);
-                releaser.IsNotInUse = true;
-                _objects.Add(releaser);
-            }
-        }
-        else
-        {
-            initialFill = Math.Min(initialFill, capacity);
-            for (int i = 0; i < initialFill; ++i)
-            {
-                var releaser = _objectGenerator(default!);
-                releaser.IsNotInUse = true;
-                _objects.Add(releaser);
-            }
+            _objects.Add(_objectGenerator(default!));
         }
     }
+
+    internal long ReuseVersion => Volatile.Read(ref _reuseVersion);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool UnchangedSince(long version) => version != long.MaxValue && version == ReuseVersion;
 
     public void Dispose()
     {
@@ -98,6 +90,14 @@ internal sealed class AsyncKeyedLockPool<TKey> : IDisposable
 #endif
         if (_objects.Count < _capacity)
         {
+            // The pool lock serializes writers. Publish the change before any
+            // renter can take the object. Saturation permanently enables key
+            // validation instead of allowing an old version to match again.
+            if (_reuseVersion != long.MaxValue)
+            {
+                Volatile.Write(ref _reuseVersion, _reuseVersion + 1);
+            }
+
             _objects.Add(item);
         }
 #if NET9_0_OR_GREATER

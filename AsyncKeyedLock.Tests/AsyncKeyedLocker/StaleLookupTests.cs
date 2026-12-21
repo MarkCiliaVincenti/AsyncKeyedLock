@@ -22,7 +22,7 @@ public class StaleLookupTests
         Assert.Empty(locker.Index);
         Assert.Equal("X", stale.Key);
         var references = stale.ReferenceCount;
-        Assert.False(poolSize == 0 ? stale.TryIncrementNoPooling() : stale.TryIncrement("X"));
+        Assert.False(poolSize == 0 ? stale.TryAddReference() : stale.TryIncrement("X"));
         Assert.Equal(references, stale.ReferenceCount);
     }
 

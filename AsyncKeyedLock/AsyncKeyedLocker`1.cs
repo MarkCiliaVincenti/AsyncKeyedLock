@@ -2089,53 +2089,24 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     /// <returns><see langword="true"/> if the key is in use; otherwise, false.</returns>
     public bool IsInUse(TKey key)
     {
-        if (!_dictionary.TryGetValue(key, out var result))
+        var pool = _dictionary._pool;
+        long version = pool?.ReuseVersion ?? 0;
+        if (!_dictionary.TryGetValue(key, out var releaser) || releaser.ReferenceCount == 0)
         {
             return false;
         }
 
-        if (_dictionary.PoolingEnabled)
+        if (pool is null || pool.UnchangedSince(version))
         {
-            TKey currentKey;
-#if NET9_0_OR_GREATER
-            var gate = result.Lock!;
-            gate.Enter();
-#else
-            Monitor.Enter(result);
-#endif
-            try
-            {
-                if (result.IsNotInUse)
-                {
-                    return false;
-                }
-
-                currentKey = result.Key;
-            }
-            finally
-            {
-#if NET9_0_OR_GREATER
-                gate.Exit();
-#else
-                Monitor.Exit(result);
-#endif
-            }
-
-            return (!typeof(TKey).IsValueType && ReferenceEquals(currentKey, key)) ||
-                _dictionary.KeysEqual(currentKey, key);
-        }
-        else
-        {
-            Monitor.Enter(result);
-            if (result.IsNotInUse)
-            {
-                Monitor.Exit(result);
-                return false;
-            }
-
-            Monitor.Exit(result);
+            return true;
         }
 
+        if (!releaser.TryIncrement(key))
+        {
+            return false;
+        }
+
+        _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
         return true;
     }
 
@@ -2163,38 +2134,28 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     /// <returns>A snapshot of the number of permits available.</returns>
     public int GetCurrentCount(TKey key)
     {
+        var pool = _dictionary._pool;
+        long version = pool?.ReuseVersion ?? 0;
         if (!_dictionary.TryGetValue(key, out var releaser))
         {
             return MaxCount;
         }
 
-        if (!_dictionary.PoolingEnabled)
+        int count = releaser.SemaphoreSlim.CurrentCount;
+        if (pool is null || pool.UnchangedSince(version))
         {
-            return releaser.SemaphoreSlim.CurrentCount;
+            return count;
         }
 
-        // Capture the key and count together before the releaser can be recycled.
-        // Run the key comparer outside the lock because it can invoke user code.
-        TKey currentKey;
-        int currentCount;
-#if NET9_0_OR_GREATER
-        lock (releaser.Lock!)
-#else
-        lock (releaser)
-#endif
+        // If the pool changed, validate and sample again while pinned.
+        if (!releaser.TryIncrement(key))
         {
-            if (releaser.IsNotInUse)
-            {
-                return MaxCount;
-            }
-
-            currentKey = releaser.Key;
-            currentCount = releaser.SemaphoreSlim.CurrentCount;
+            return MaxCount;
         }
 
-        bool sameKey = (!typeof(TKey).IsValueType && ReferenceEquals(currentKey, key)) ||
-            _dictionary.KeysEqual(currentKey, key);
-        return sameKey ? currentCount : MaxCount;
+        count = releaser.SemaphoreSlim.CurrentCount;
+        _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
+        return count;
     }
 
     /// <summary>
