@@ -177,6 +177,75 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
         }
     }
 
+    // Null means cancellation before acquiring a reference. The caller preserves
+    // the cancellation behavior of its synchronous or asynchronous semaphore wait.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal AsyncKeyedLockReleaser<TKey>? GetOrAddCancellable(TKey key, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            if (key is null)
+            {
+                throw new ArgumentNullException(nameof(key));
+            }
+
+            return null;
+        }
+
+        if (TryGetValue(key, out var existing) &&
+            (PoolingEnabled ? existing.TryIncrement(key) : existing.TryAddReference()))
+        {
+            return existing;
+        }
+
+        var candidate = _pool?.GetObject(key) ??
+            new AsyncKeyedLockReleaser<TKey>(key, new SemaphoreSlim(MaxCount, MaxCount), this, initialReferenceCount: 1);
+        if (TryAdd(key, candidate))
+        {
+            if (PoolingEnabled)
+            {
+                candidate.Activate();
+            }
+
+            return candidate;
+        }
+
+        return AddOrJoinCancellable(key, candidate, cancellationToken);
+    }
+
+    private AsyncKeyedLockReleaser<TKey>? AddOrJoinCancellable(TKey key, AsyncKeyedLockReleaser<TKey> candidate, CancellationToken cancellationToken)
+    {
+        SpinWait spinner = default;
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            var entry = GetOrAdd(key, candidate);
+            if (ReferenceEquals(entry, candidate))
+            {
+                if (PoolingEnabled)
+                {
+                    candidate.Activate();
+                }
+
+                return candidate;
+            }
+
+            if (PoolingEnabled ? entry.TryIncrement(key) : entry.TryAddReference())
+            {
+                _pool?.PutObject(candidate);
+                return entry;
+            }
+
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                spinner.SpinOnce();
+            }
+        }
+
+        // Only an unpublished candidate can be returned directly to the pool.
+        _pool?.PutObject(candidate);
+        return null;
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Release(AsyncKeyedLockReleaser<TKey> releaser)
     {

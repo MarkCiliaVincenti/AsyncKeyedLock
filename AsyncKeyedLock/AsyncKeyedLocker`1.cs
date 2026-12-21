@@ -252,7 +252,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     /// <returns>A disposable value.</returns>
     public IDisposable Lock(TKey key, CancellationToken cancellationToken)
     {
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken) ?? throw new OperationCanceledException(cancellationToken);
         try
         {
             releaser.SemaphoreSlim.Wait(cancellationToken);
@@ -324,7 +324,13 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     public IDisposable Lock(TKey key, int millisecondsTimeout, CancellationToken cancellationToken, out bool entered)
     {
         TimeoutValidation.Validate(millisecondsTimeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+        if (releaser is null)
+        {
+            entered = false;
+            throw new OperationCanceledException(cancellationToken);
+        }
+
         try
         {
             if (millisecondsTimeout == Timeout.Infinite)
@@ -357,7 +363,13 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     public IDisposable Lock(TKey key, TimeSpan timeout, CancellationToken cancellationToken, out bool entered)
     {
         TimeoutValidation.Validate(timeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+        if (releaser is null)
+        {
+            entered = false;
+            throw new OperationCanceledException(cancellationToken);
+        }
+
         try
         {
             if (timeout.TotalMilliseconds == Timeout.Infinite)
@@ -426,7 +438,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     public IDisposable? LockOrNull(TKey key, int millisecondsTimeout, CancellationToken cancellationToken)
     {
         TimeoutValidation.Validate(millisecondsTimeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken) ?? throw new OperationCanceledException(cancellationToken);
         try
         {
             if (releaser.SemaphoreSlim.Wait(millisecondsTimeout, cancellationToken))
@@ -454,7 +466,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     public IDisposable? LockOrNull(TKey key, TimeSpan timeout, CancellationToken cancellationToken)
     {
         TimeoutValidation.Validate(timeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken) ?? throw new OperationCanceledException(cancellationToken);
         try
         {
             if (releaser.SemaphoreSlim.Wait(timeout, cancellationToken))
@@ -550,7 +562,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     public bool TryLock(TKey key, Action action, int millisecondsTimeout, CancellationToken cancellationToken)
     {
         TimeoutValidation.Validate(millisecondsTimeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken) ?? throw new OperationCanceledException(cancellationToken);
         try
         {
             if (!releaser.SemaphoreSlim.Wait(millisecondsTimeout, cancellationToken))
@@ -591,7 +603,7 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     public bool TryLock(TKey key, Action action, TimeSpan timeout, CancellationToken cancellationToken)
     {
         TimeoutValidation.Validate(timeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken) ?? throw new OperationCanceledException(cancellationToken);
         try
         {
             if (!releaser.SemaphoreSlim.Wait(timeout, cancellationToken))
@@ -768,7 +780,12 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     public async ValueTask<bool> TryLockAsync(TKey key, Action action, int millisecondsTimeout, CancellationToken cancellationToken, bool continueOnCapturedContext = false)
     {
         TimeoutValidation.Validate(millisecondsTimeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+        if (releaser is null)
+        {
+            return await Task.FromCanceled<bool>(cancellationToken).ConfigureAwait(continueOnCapturedContext);
+        }
+
         try
         {
             if (!await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(continueOnCapturedContext))
@@ -810,7 +827,12 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     public async ValueTask<bool> TryLockAsync(TKey key, Func<Task> task, int millisecondsTimeout, CancellationToken cancellationToken, bool continueOnCapturedContext = false)
     {
         TimeoutValidation.Validate(millisecondsTimeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+        if (releaser is null)
+        {
+            return await Task.FromCanceled<bool>(cancellationToken).ConfigureAwait(continueOnCapturedContext);
+        }
+
         try
         {
             if (!await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(continueOnCapturedContext))
@@ -852,7 +874,12 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     public async ValueTask<bool> TryLockAsync(TKey key, Action action, TimeSpan timeout, CancellationToken cancellationToken, bool continueOnCapturedContext = false)
     {
         TimeoutValidation.Validate(timeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+        if (releaser is null)
+        {
+            return await Task.FromCanceled<bool>(cancellationToken).ConfigureAwait(continueOnCapturedContext);
+        }
+
         try
         {
             if (!await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(continueOnCapturedContext))
@@ -894,7 +921,12 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     public async ValueTask<bool> TryLockAsync(TKey key, Func<Task> task, TimeSpan timeout, CancellationToken cancellationToken, bool continueOnCapturedContext = false)
     {
         TimeoutValidation.Validate(timeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+        if (releaser is null)
+        {
+            return await Task.FromCanceled<bool>(cancellationToken).ConfigureAwait(continueOnCapturedContext);
+        }
+
         try
         {
             if (!await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(continueOnCapturedContext))
@@ -1077,7 +1109,12 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     {
         ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         TimeoutValidation.Validate(millisecondsTimeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+        if (releaser is null)
+        {
+            return await Task.FromCanceled<bool>(cancellationToken).ConfigureAwait(configureAwaitOptions);
+        }
+
         try
         {
             if (!await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
@@ -1120,7 +1157,12 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     {
         ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         TimeoutValidation.Validate(millisecondsTimeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+        if (releaser is null)
+        {
+            return await Task.FromCanceled<bool>(cancellationToken).ConfigureAwait(configureAwaitOptions);
+        }
+
         try
         {
             if (!await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
@@ -1163,7 +1205,12 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     {
         ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         TimeoutValidation.Validate(timeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+        if (releaser is null)
+        {
+            return await Task.FromCanceled<bool>(cancellationToken).ConfigureAwait(configureAwaitOptions);
+        }
+
         try
         {
             if (!await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
@@ -1206,7 +1253,12 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     {
         ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         TimeoutValidation.Validate(timeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+        if (releaser is null)
+        {
+            return await Task.FromCanceled<bool>(cancellationToken).ConfigureAwait(configureAwaitOptions);
+        }
+
         try
         {
             if (!await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
@@ -1263,7 +1315,12 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     /// <returns>A disposable value.</returns>
     public async ValueTask<IDisposable> LockAsync(TKey key, CancellationToken cancellationToken, bool continueOnCapturedContext = false)
     {
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+        if (releaser is null)
+        {
+            return await Task.FromCanceled<IDisposable>(cancellationToken).ConfigureAwait(continueOnCapturedContext);
+        }
+
         try
         {
             await releaser.SemaphoreSlim.WaitAsync(cancellationToken).ConfigureAwait(continueOnCapturedContext);
@@ -1319,7 +1376,12 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     public async ValueTask<AsyncKeyedLockTimeoutReleaser<TKey>> LockAsync(TKey key, int millisecondsTimeout, CancellationToken cancellationToken, bool continueOnCapturedContext = false)
     {
         TimeoutValidation.Validate(millisecondsTimeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+        if (releaser is null)
+        {
+            return await Task.FromCanceled<AsyncKeyedLockTimeoutReleaser<TKey>>(cancellationToken).ConfigureAwait(continueOnCapturedContext);
+        }
+
         try
         {
             return new AsyncKeyedLockTimeoutReleaser<TKey>(await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(continueOnCapturedContext), releaser);
@@ -1343,7 +1405,12 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     public async ValueTask<AsyncKeyedLockTimeoutReleaser<TKey>> LockAsync(TKey key, TimeSpan timeout, CancellationToken cancellationToken, bool continueOnCapturedContext = false)
     {
         TimeoutValidation.Validate(timeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+        if (releaser is null)
+        {
+            return await Task.FromCanceled<AsyncKeyedLockTimeoutReleaser<TKey>>(cancellationToken).ConfigureAwait(continueOnCapturedContext);
+        }
+
         try
         {
             return new AsyncKeyedLockTimeoutReleaser<TKey>(await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(continueOnCapturedContext), releaser);
@@ -1406,7 +1473,12 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     public async ValueTask<IDisposable?> LockOrNullAsync(TKey key, int millisecondsTimeout, CancellationToken cancellationToken, bool continueOnCapturedContext = false)
     {
         TimeoutValidation.Validate(millisecondsTimeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+        if (releaser is null)
+        {
+            return await Task.FromCanceled<IDisposable?>(cancellationToken).ConfigureAwait(continueOnCapturedContext);
+        }
+
         try
         {
             if (await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(continueOnCapturedContext))
@@ -1435,7 +1507,12 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     public async ValueTask<IDisposable?> LockOrNullAsync(TKey key, TimeSpan timeout, CancellationToken cancellationToken, bool continueOnCapturedContext = false)
     {
         TimeoutValidation.Validate(timeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+        if (releaser is null)
+        {
+            return await Task.FromCanceled<IDisposable?>(cancellationToken).ConfigureAwait(continueOnCapturedContext);
+        }
+
         try
         {
             if (await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(continueOnCapturedContext))
@@ -1481,7 +1558,12 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     public async ValueTask<IDisposable> LockAsync(TKey key, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
         ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+        if (releaser is null)
+        {
+            return await Task.FromCanceled<IDisposable>(cancellationToken).ConfigureAwait(configureAwaitOptions);
+        }
+
         try
         {
             await releaser.SemaphoreSlim.WaitAsync(cancellationToken).ConfigureAwait(configureAwaitOptions);
@@ -1540,7 +1622,12 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     {
         ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         TimeoutValidation.Validate(millisecondsTimeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+        if (releaser is null)
+        {
+            return await Task.FromCanceled<AsyncKeyedLockTimeoutReleaser<TKey>>(cancellationToken).ConfigureAwait(configureAwaitOptions);
+        }
+
         try
         {
             return new AsyncKeyedLockTimeoutReleaser<TKey>(await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(configureAwaitOptions), releaser);
@@ -1565,7 +1652,12 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     {
         ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         TimeoutValidation.Validate(timeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+        if (releaser is null)
+        {
+            return await Task.FromCanceled<AsyncKeyedLockTimeoutReleaser<TKey>>(cancellationToken).ConfigureAwait(configureAwaitOptions);
+        }
+
         try
         {
             return new AsyncKeyedLockTimeoutReleaser<TKey>(await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(configureAwaitOptions), releaser);
@@ -1631,7 +1723,12 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     {
         ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         TimeoutValidation.Validate(millisecondsTimeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+        if (releaser is null)
+        {
+            return await Task.FromCanceled<IDisposable?>(cancellationToken).ConfigureAwait(configureAwaitOptions);
+        }
+
         try
         {
             if (await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
@@ -1661,7 +1758,12 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     {
         ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         TimeoutValidation.Validate(timeout);
-        var releaser = GetOrAdd(key);
+        var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+        if (releaser is null)
+        {
+            return await Task.FromCanceled<IDisposable?>(cancellationToken).ConfigureAwait(configureAwaitOptions);
+        }
+
         try
         {
             if (await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
@@ -1936,7 +2038,12 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
         ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         if (getLock)
         {
-            var releaser = GetOrAdd(key);
+            var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+            if (releaser is null)
+            {
+                return await Task.FromCanceled<IDisposable?>(cancellationToken).ConfigureAwait(configureAwaitOptions);
+            }
+
             try
             {
                 await releaser.SemaphoreSlim.WaitAsync(cancellationToken).ConfigureAwait(configureAwaitOptions);
@@ -2022,7 +2129,12 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
         if (getLock)
         {
             TimeoutValidation.Validate(millisecondsTimeout);
-            var releaser = GetOrAdd(key);
+            var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+            if (releaser is null)
+            {
+                return await Task.FromCanceled<IDisposable?>(cancellationToken).ConfigureAwait(configureAwaitOptions);
+            }
+
             try
             {
                 if (await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
@@ -2058,7 +2170,12 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
         if (getLock)
         {
             TimeoutValidation.Validate(timeout);
-            var releaser = GetOrAdd(key);
+            var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken);
+            if (releaser is null)
+            {
+                return await Task.FromCanceled<IDisposable?>(cancellationToken).ConfigureAwait(configureAwaitOptions);
+            }
+
             try
             {
                 if (await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
@@ -2083,30 +2200,11 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     #endregion ConditionalAsynchronousNet8.0
 
     /// <summary>
-    /// Checks whether or not there is a thread making use of a keyed lock.
+    /// Checks whether any permits are in use for the given key.
     /// </summary>
     /// <param name="key">The key requests are locked on.</param>
     /// <returns><see langword="true"/> if the key is in use; otherwise, false.</returns>
-    public bool IsInUse(TKey key)
-    {
-        if (!_dictionary.TryGetValue(key, out var releaser))
-        {
-            return false;
-        }
-
-        if (!_dictionary.PoolingEnabled)
-        {
-            return releaser.ReferenceCount != 0;
-        }
-
-        if (!releaser.TryIncrement(key))
-        {
-            return false;
-        }
-
-        _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-        return true;
-    }
+    public bool IsInUse(TKey key) => GetCurrentCount(key) < MaxCount;
 
     /// <summary>
     /// Get the number of requests concurrently locked for a given key.

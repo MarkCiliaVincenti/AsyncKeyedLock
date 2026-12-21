@@ -58,9 +58,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     [Obsolete("Use LockOrNull method instead as it is more performant.")]
     public IDisposable Lock(int millisecondsTimeout, out bool entered)
     {
-#if NET10_0
         TimeoutValidation.Validate(millisecondsTimeout);
-#endif
         if (millisecondsTimeout == Timeout.Infinite)
         {
             entered = true;
@@ -103,6 +101,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     [Obsolete("Use LockOrNull method instead as it is more performant.")]
     public IDisposable Lock(int millisecondsTimeout, CancellationToken cancellationToken, out bool entered)
     {
+        TimeoutValidation.Validate(millisecondsTimeout);
         try
         {
             if (millisecondsTimeout == Timeout.Infinite)
@@ -159,9 +158,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public IDisposable? LockOrNull(int millisecondsTimeout)
     {
-#if NET10_0
         TimeoutValidation.Validate(millisecondsTimeout);
-#endif
         if (_semaphoreSlim.Wait(millisecondsTimeout))
         {
             return new AsyncNonKeyedLockReleaser(this);
@@ -194,6 +191,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public IDisposable? LockOrNull(int millisecondsTimeout, CancellationToken cancellationToken)
     {
+        TimeoutValidation.Validate(millisecondsTimeout);
         if (_semaphoreSlim.Wait(millisecondsTimeout, cancellationToken))
         {
             return new AsyncNonKeyedLockReleaser(this);
@@ -254,9 +252,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     [Obsolete("Use LockOrNullAsync method instead as it is more performant.")]
     public async ValueTask<AsyncNonKeyedLockTimeoutReleaser> LockAsync(int millisecondsTimeout, bool continueOnCapturedContext = false)
     {
-#if NET10_0
         TimeoutValidation.Validate(millisecondsTimeout);
-#endif
         bool entered = await _semaphoreSlim.WaitAsync(millisecondsTimeout).ConfigureAwait(continueOnCapturedContext);
         return new AsyncNonKeyedLockTimeoutReleaser(this, entered);
     }
@@ -285,6 +281,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     [Obsolete("Use LockOrNullAsync method instead as it is more performant.")]
     public async ValueTask<AsyncNonKeyedLockTimeoutReleaser> LockAsync(int millisecondsTimeout, CancellationToken cancellationToken, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.Validate(millisecondsTimeout);
         try
         {
             bool entered = await _semaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(continueOnCapturedContext);
@@ -328,9 +325,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<IDisposable?> LockOrNullAsync(int millisecondsTimeout, bool continueOnCapturedContext = false)
     {
-#if NET10_0
         TimeoutValidation.Validate(millisecondsTimeout);
-#endif
         if (await _semaphoreSlim.WaitAsync(millisecondsTimeout).ConfigureAwait(continueOnCapturedContext))
         {
             return new AsyncNonKeyedLockReleaser(this);
@@ -365,6 +360,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<IDisposable?> LockOrNullAsync(int millisecondsTimeout, CancellationToken cancellationToken, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.Validate(millisecondsTimeout);
         if (await _semaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(continueOnCapturedContext))
         {
             return new AsyncNonKeyedLockReleaser(this);
@@ -430,9 +426,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     public async ValueTask<AsyncNonKeyedLockTimeoutReleaser> LockAsync(int millisecondsTimeout, ConfigureAwaitOptions configureAwaitOptions)
     {
         ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
-#if NET10_0
         TimeoutValidation.Validate(millisecondsTimeout);
-#endif
         bool entered = await _semaphoreSlim.WaitAsync(millisecondsTimeout).ConfigureAwait(configureAwaitOptions);
         return new AsyncNonKeyedLockTimeoutReleaser(this, entered);
     }
@@ -463,6 +457,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     public async ValueTask<AsyncNonKeyedLockTimeoutReleaser> LockAsync(int millisecondsTimeout, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
         ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.Validate(millisecondsTimeout);
         try
         {
             bool entered = await _semaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(configureAwaitOptions);
@@ -508,9 +503,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     public async ValueTask<IDisposable?> LockOrNullAsync(int millisecondsTimeout, ConfigureAwaitOptions configureAwaitOptions)
     {
         ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
-#if NET10_0
         TimeoutValidation.Validate(millisecondsTimeout);
-#endif
         if (await _semaphoreSlim.WaitAsync(millisecondsTimeout).ConfigureAwait(configureAwaitOptions))
         {
             return new AsyncNonKeyedLockReleaser(this);
@@ -547,6 +540,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     public async ValueTask<IDisposable?> LockOrNullAsync(int millisecondsTimeout, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
         ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.Validate(millisecondsTimeout);
         if (await _semaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
         {
             return new AsyncNonKeyedLockReleaser(this);
@@ -835,9 +829,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         if (getLock)
         {
-#if NET10_0
             TimeoutValidation.Validate(millisecondsTimeout);
-#endif
             if (await _semaphoreSlim.WaitAsync(millisecondsTimeout).ConfigureAwait(configureAwaitOptions))
             {
                 return new AsyncNonKeyedLockReleaser(this);
@@ -886,6 +878,7 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
         ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         if (getLock)
         {
+            TimeoutValidation.Validate(millisecondsTimeout);
             if (await _semaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
             {
                 return new AsyncNonKeyedLockReleaser(this);

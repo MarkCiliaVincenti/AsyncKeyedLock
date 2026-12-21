@@ -25,7 +25,7 @@ using (await _asyncKeyedLocker.LockAsync("test123"))
 or with timeouts:
 ```csharp
 private static readonly AsyncKeyedLocker<string> _asyncKeyedLocker = new();
-private const _timeout = 100;
+private const int _timeout = 100;
 
 ...
 
@@ -38,17 +38,22 @@ using (var releaser = await _asyncKeyedLocker.LockOrNullAsync("test123", _timeou
 }
 ```
 
-This libary also supports conditional locking, whether for `AsyncKeyedLocker`, `StripedAsyncKeyedLocker` or `AsyncNonKeyedLocker`. This could provide a workaround for `reentrancy` in some scenarios for example in recursion:
-```csharp
-double factorial = Factorial(number);
+This library also supports conditional locking with `AsyncKeyedLocker`, `StripedAsyncKeyedLocker` and `AsyncNonKeyedLocker`. In this recursive example, only the first call acquires the lock. Recursive calls skip acquisition while the first call still holds the lock.
 
-public static double Factorial(int number, bool isFirst = true)
+```csharp
+using AsyncKeyedLock;
+
+using var locker = new AsyncKeyedLocker<string>();
+double factorial = await FactorialAsync(5);
+
+async Task<double> FactorialAsync(int number, bool isFirst = true)
 {
-    using (await _asyncKeyedLocker.ConditionalLockAsync("test123", isFirst))
+    using (await locker.ConditionalLockAsync("test123", isFirst))
     {
         if (number == 0)
             return 1;
-        return number * Factorial(number-1, false);
+
+        return number * await FactorialAsync(number - 1, false);
     }
 }
 ```

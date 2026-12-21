@@ -41,8 +41,14 @@ public sealed class AsyncKeyedLockReleaser<TKey> : IDisposable
     }
 
     /// <summary>
-    /// Gets the number of threads processing or waiting to process for the specific <see cref="Key"/>.
+    /// Gets the current reference count for the specific <see cref="Key"/>.
+    /// This includes holders, pending acquisition requests and temporary
+    /// references used internally to prevent premature recycling.
     /// </summary>
+    /// <remarks>
+    /// Use <see cref="AsyncKeyedLocker{TKey}.GetRemainingCount(TKey)"/>
+    /// to obtain the number of permits currently in use.
+    /// </remarks>
     public int ReferenceCount => Volatile.Read(ref _referenceCount);
 
     /// <summary>

@@ -7,17 +7,20 @@
     <PackageProjectUrl>https://github.com/MarkCiliaVincenti/AsyncKeyedLock</PackageProjectUrl>
     <Copyright>MIT</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Version>9.0.0</Version>
+    <Version>9.0.0-alpha.8</Version>
     <Nullable>Enable</Nullable>
     <PackageIcon>logo.png</PackageIcon>
-    <PackageReleaseNotes>Changes when upgrading from 8.x
+    <PackageReleaseNotes>Upgrading from 8.x
 
 - All lockers now reject ConfigureAwaitOptions.SuppressThrowing and unknown flags before waiting. This prevents cancelled waits from appearing successful and invalid options from consuming permits.
-- The only valid negative timeout is exactly -1 ms (infinite). Invalid timeouts no longer leave entries in the keyed lock dictionary.
-- AsyncKeyedLocker.GetRemainingCount now reports permits in use, excluding queued waiters. GetCurrentCount reports available permits and no longer goes negative. Both methods return counts for the requested key even when pooled releasers are reused.
+- All lockers now reject negative timeouts other than exactly -1 ms, including negative fractions of a millisecond. Use Timeout.Infinite or Timeout.InfiniteTimeSpan to wait indefinitely.
+- AsyncKeyedLocker reports permit usage per key. IsInUse indicates whether any permits are held, GetRemainingCount counts permits in use, and GetCurrentCount counts available permits. Queued waiters no longer inflate usage or cause negative availability.
 
-Other fixes and improvements
+Fixes and improvements
 
+- AsyncKeyedLocker now checks for cancellation before looking up a key and while retrying a lookup during concurrent insertion or removal.
+- Invalid timeouts no longer leave entries in the keyed lock dictionary.
+- Permit counts now stay accurate when pooled releasers are reused for different keys.
 - Fixed a race during release or cancellation that could cause LockOrNull and LockOrNullAsync to return null for an unrelated, unlocked key.
 - Optimized keyed lock acquisition and release with atomic reference counting, separate paths for pooled and non-pooled locks, and faster ordinal string comparisons.
 - Added a dedicated .NET 10 target.</PackageReleaseNotes>
@@ -26,8 +29,8 @@ Other fixes and improvements
     <PackageTags>async,lock,key,keyed,semaphore,striped,dictionary,concurrentdictionary,pooling,duplicate,synchronization</PackageTags>
     <RepositoryType>git</RepositoryType>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
-    <AssemblyVersion>9.0.0.0</AssemblyVersion>
-    <FileVersion>9.0.0.0</FileVersion>
+    <AssemblyVersion>8.9.9.8</AssemblyVersion>
+    <FileVersion>8.9.9.8</FileVersion>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

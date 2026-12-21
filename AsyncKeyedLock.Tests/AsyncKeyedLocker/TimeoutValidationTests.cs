@@ -95,7 +95,7 @@ public class TimeoutValidationTests
             TimeSpan.MinValue, Invalid, Timeout.InfiniteTimeSpan,
             TimeSpan.Zero, TimeSpan.FromTicks(1), maximum, maximum.Add(TimeSpan.FromTicks(1)),
             maximum.Add(TimeSpan.FromTicks(TimeSpan.TicksPerMillisecond - 1)),
-            maximum.Add(TimeSpan.FromMilliseconds(1)), TimeSpan.MaxValue,
+            maximum.Add(TimeSpan.FromMilliseconds(1)), TimeSpan.FromDays(30), TimeSpan.MaxValue,
         })
         {
             // Use an available semaphore so even infinite and very large waits complete immediately.
@@ -114,22 +114,5 @@ public class TimeoutValidationTests
 
             Assert.Empty(locker.Index);
         }
-    }
-
-    [Fact]
-    public void LongTimeSpanUsesRuntimeLimit()
-    {
-        using var locker = new AsyncKeyedLocker<string>();
-        var timeout = TimeSpan.FromDays(30);
-#if NET10_0_OR_GREATER
-        using (var lease = locker.LockOrNull(Key, timeout))
-        {
-            Assert.NotNull(lease);
-        }
-#else
-        Assert.Throws<ArgumentOutOfRangeException>(() => locker.LockOrNull(Key, timeout));
-#endif
-
-        Assert.Empty(locker.Index);
     }
 }

@@ -24,9 +24,9 @@ internal static class TimeoutValidation
         ValidateNegativeTimeout(timeout);
 
 #if !NET10_0_OR_GREATER
-        // Earlier runtimes limit the whole milliseconds to Int32.MaxValue.
+        // An older target can run on .NET 10+, which accepts longer timeouts.
         const long firstInvalidTick = (int.MaxValue + 1L) * TimeSpan.TicksPerMillisecond;
-        if (timeout.Ticks >= firstInvalidTick)
+        if (timeout.Ticks >= firstInvalidTick && Environment.Version.Major < 10)
         {
             throw new ArgumentOutOfRangeException(nameof(timeout));
         }

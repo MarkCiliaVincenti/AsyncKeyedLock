@@ -123,14 +123,19 @@ public class ReferenceTests
     }
 
     [Theory]
-    [InlineData(0, false)]
-    [InlineData(0, true)]
-    [InlineData(1, false)]
-    [InlineData(1, true)]
-    public void InsertionRaceJoinsWinnerOrPublishesCandidate(int poolSize, bool retireWinner)
+    [InlineData(0, false, false)]
+    [InlineData(0, true, false)]
+    [InlineData(1, false, false)]
+    [InlineData(1, true, false)]
+    [InlineData(0, false, true)]
+    [InlineData(0, true, true)]
+    [InlineData(1, false, true)]
+    [InlineData(1, true, true)]
+    public void InsertionRaceJoinsWinnerOrPublishesCandidate(int poolSize, bool retireWinner, bool cancellable)
     {
         var comparer = new LookupComparer();
         using var locker = new AsyncKeyedLocker<string>(new AsyncKeyedLockOptions(2, poolSize), comparer);
+        using var source = new CancellationTokenSource();
         IDisposable? winner = null;
 
         // Insert X after the initial miss, when TryAdd hashes the candidate.
@@ -146,7 +151,7 @@ public class ReferenceTests
 
         try
         {
-            using var acquired = locker.LockOrNull("x", 0);
+            using var acquired = cancellable ? locker.LockOrNull("x", 0, source.Token) : locker.LockOrNull("x", 0);
             Assert.NotNull(winner);
             Assert.NotNull(acquired);
             Assert.Equal(!retireWinner, ReferenceEquals(winner, acquired));
