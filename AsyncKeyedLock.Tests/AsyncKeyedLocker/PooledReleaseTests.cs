@@ -71,6 +71,87 @@ public class PooledReleaseTests
         }
     }
 
+    [Theory]
+    [InlineData(0, "LockOrNull")]
+    [InlineData(1, "LockOrNull")]
+#if NET8_0_OR_GREATER
+    [InlineData(0, "ConditionalLock")]
+    [InlineData(1, "ConditionalLock")]
+#endif
+    [InlineData(0, "TryLockAction")]
+    [InlineData(1, "TryLockAction")]
+    [InlineData(0, "TryLockTask")]
+    [InlineData(1, "TryLockTask")]
+    public async Task ComparerCancellationDuringTimeoutCleanupDropsReferenceOnce(int poolSize, string operation)
+    {
+        var comparer = new CleanupComparer();
+        using var locker = new AsyncKeyedLocker<int>(new AsyncKeyedLockOptions(poolSize: poolSize), comparer);
+        using var source = new CancellationTokenSource();
+        using var context = new QueuedContext();
+        var holder = await locker.LockAsync(1);
+        var entry = locker.Index[1];
+
+        // Queue the timeout continuation so the holder can release before the waiter's cleanup.
+#if NET8_0_OR_GREATER
+        const ConfigureAwaitOptions options = ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.ForceYielding;
+        const int timeout = 0;
+#else
+        const bool options = true;
+        const int timeout = 100;
+#endif
+        Task waiter;
+        var previous = SynchronizationContext.Current;
+        try
+        {
+            SynchronizationContext.SetSynchronizationContext(context);
+            waiter = operation switch
+            {
+                "LockOrNull" => locker.LockOrNullAsync(1, timeout, source.Token, options).AsTask(),
+#if NET8_0_OR_GREATER
+                "ConditionalLock" => locker.ConditionalLockAsync(1, true, TimeSpan.FromMilliseconds(timeout), source.Token, options).AsTask(),
+#endif
+                "TryLockAction" => locker.TryLockAsync(1, () => { }, timeout, source.Token, options).AsTask(),
+                "TryLockTask" => locker.TryLockAsync(1, () => Task.CompletedTask, TimeSpan.FromMilliseconds(timeout), source.Token, options).AsTask(),
+                _ => throw new ArgumentOutOfRangeException(nameof(operation)),
+            };
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+
+        var cleanup = context.Take(TimeSpan.FromSeconds(5));
+        holder.Dispose();
+        Assert.Equal(1, entry.ReferenceCount);
+        comparer.FailRemoval = true;
+        cleanup();
+
+        var exception = await Assert.ThrowsAsync<OperationCanceledException>(() => waiter);
+        Assert.Same(comparer.Failure, exception);
+        Assert.Equal(1, comparer.RemovalAttempts);
+        Assert.Equal(0, entry.ReferenceCount);
+        Assert.Equal(1, entry.SemaphoreSlim.CurrentCount);
+    }
+
+    private sealed class CleanupComparer : IEqualityComparer<int>
+    {
+        public OperationCanceledException Failure { get; } = new();
+        public bool FailRemoval { get; set; }
+        public int RemovalAttempts { get; private set; }
+
+        public bool Equals(int x, int y) => x == y;
+
+        public int GetHashCode(int obj)
+        {
+            if (FailRemoval && ++RemovalAttempts == 1)
+            {
+                throw Failure;
+            }
+
+            return obj;
+        }
+    }
+
     private sealed class QueuedContext : SynchronizationContext, IDisposable
     {
         private readonly BlockingCollection<Action> _callbacks = new();

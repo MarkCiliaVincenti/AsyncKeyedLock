@@ -445,15 +445,15 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
             {
                 return releaser;
             }
-
-            _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-            return null;
         }
         catch (OperationCanceledException)
         {
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             throw;
         }
+
+        _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
+        return null;
     }
 
     /// <summary>
@@ -473,15 +473,15 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
             {
                 return releaser;
             }
-
-            _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-            return null;
         }
         catch (OperationCanceledException)
         {
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             throw;
         }
+
+        _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
+        return null;
     }
     #endregion Synchronous
 
@@ -563,18 +563,21 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     {
         TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken) ?? throw new OperationCanceledException(cancellationToken);
+        bool entered;
         try
         {
-            if (!releaser.SemaphoreSlim.Wait(millisecondsTimeout, cancellationToken))
-            {
-                _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-                return false;
-            }
+            entered = releaser.SemaphoreSlim.Wait(millisecondsTimeout, cancellationToken);
         }
         catch (OperationCanceledException)
         {
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             throw;
+        }
+
+        if (!entered)
+        {
+            _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
+            return false;
         }
 
         try
@@ -604,18 +607,21 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     {
         TimeoutValidation.Validate(timeout);
         var releaser = _dictionary.GetOrAddCancellable(key, cancellationToken) ?? throw new OperationCanceledException(cancellationToken);
+        bool entered;
         try
         {
-            if (!releaser.SemaphoreSlim.Wait(timeout, cancellationToken))
-            {
-                _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-                return false;
-            }
+            entered = releaser.SemaphoreSlim.Wait(timeout, cancellationToken);
         }
         catch (OperationCanceledException)
         {
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             throw;
+        }
+
+        if (!entered)
+        {
+            _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
+            return false;
         }
 
         try
@@ -786,18 +792,21 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
             return await Task.FromCanceled<bool>(cancellationToken).ConfigureAwait(continueOnCapturedContext);
         }
 
+        bool entered;
         try
         {
-            if (!await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(continueOnCapturedContext))
-            {
-                _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-                return false;
-            }
+            entered = await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(continueOnCapturedContext);
         }
         catch (OperationCanceledException)
         {
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             throw;
+        }
+
+        if (!entered)
+        {
+            _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
+            return false;
         }
 
         try
@@ -833,18 +842,21 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
             return await Task.FromCanceled<bool>(cancellationToken).ConfigureAwait(continueOnCapturedContext);
         }
 
+        bool entered;
         try
         {
-            if (!await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(continueOnCapturedContext))
-            {
-                _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-                return false;
-            }
+            entered = await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(continueOnCapturedContext);
         }
         catch (OperationCanceledException)
         {
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             throw;
+        }
+
+        if (!entered)
+        {
+            _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
+            return false;
         }
 
         try
@@ -880,18 +892,21 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
             return await Task.FromCanceled<bool>(cancellationToken).ConfigureAwait(continueOnCapturedContext);
         }
 
+        bool entered;
         try
         {
-            if (!await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(continueOnCapturedContext))
-            {
-                _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-                return false;
-            }
+            entered = await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(continueOnCapturedContext);
         }
         catch (OperationCanceledException)
         {
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             throw;
+        }
+
+        if (!entered)
+        {
+            _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
+            return false;
         }
 
         try
@@ -927,18 +942,21 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
             return await Task.FromCanceled<bool>(cancellationToken).ConfigureAwait(continueOnCapturedContext);
         }
 
+        bool entered;
         try
         {
-            if (!await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(continueOnCapturedContext))
-            {
-                _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-                return false;
-            }
+            entered = await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(continueOnCapturedContext);
         }
         catch (OperationCanceledException)
         {
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             throw;
+        }
+
+        if (!entered)
+        {
+            _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
+            return false;
         }
 
         try
@@ -1115,18 +1133,21 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
             return await Task.FromCanceled<bool>(cancellationToken).ConfigureAwait(configureAwaitOptions);
         }
 
+        bool entered;
         try
         {
-            if (!await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
-            {
-                _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-                return false;
-            }
+            entered = await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(configureAwaitOptions);
         }
         catch (OperationCanceledException)
         {
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             throw;
+        }
+
+        if (!entered)
+        {
+            _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
+            return false;
         }
 
         try
@@ -1163,18 +1184,21 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
             return await Task.FromCanceled<bool>(cancellationToken).ConfigureAwait(configureAwaitOptions);
         }
 
+        bool entered;
         try
         {
-            if (!await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
-            {
-                _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-                return false;
-            }
+            entered = await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(configureAwaitOptions);
         }
         catch (OperationCanceledException)
         {
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             throw;
+        }
+
+        if (!entered)
+        {
+            _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
+            return false;
         }
 
         try
@@ -1211,18 +1235,21 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
             return await Task.FromCanceled<bool>(cancellationToken).ConfigureAwait(configureAwaitOptions);
         }
 
+        bool entered;
         try
         {
-            if (!await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
-            {
-                _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-                return false;
-            }
+            entered = await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(configureAwaitOptions);
         }
         catch (OperationCanceledException)
         {
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             throw;
+        }
+
+        if (!entered)
+        {
+            _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
+            return false;
         }
 
         try
@@ -1259,18 +1286,21 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
             return await Task.FromCanceled<bool>(cancellationToken).ConfigureAwait(configureAwaitOptions);
         }
 
+        bool entered;
         try
         {
-            if (!await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
-            {
-                _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-                return false;
-            }
+            entered = await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(configureAwaitOptions);
         }
         catch (OperationCanceledException)
         {
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             throw;
+        }
+
+        if (!entered)
+        {
+            _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
+            return false;
         }
 
         try
@@ -1485,15 +1515,15 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
             {
                 return releaser;
             }
-
-            _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-            return null;
         }
         catch (OperationCanceledException)
         {
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             throw;
         }
+
+        _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
+        return null;
     }
 
     /// <summary>
@@ -1519,15 +1549,15 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
             {
                 return releaser;
             }
-
-            _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-            return null;
         }
         catch (OperationCanceledException)
         {
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             throw;
         }
+
+        _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
+        return null;
     }
     #endregion Asynchronous
 
@@ -1735,15 +1765,15 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
             {
                 return releaser;
             }
-
-            _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-            return null;
         }
         catch (OperationCanceledException)
         {
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             throw;
         }
+
+        _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
+        return null;
     }
 
     /// <summary>
@@ -1770,15 +1800,15 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
             {
                 return releaser;
             }
-
-            _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-            return null;
         }
         catch (OperationCanceledException)
         {
             _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
             throw;
         }
+
+        _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
+        return null;
     }
 #pragma warning restore CA1068 // CancellationToken parameters must come last
 #endif
@@ -2141,15 +2171,14 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
                 {
                     return releaser;
                 }
-
-                _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-                return null;
             }
             catch (OperationCanceledException)
             {
                 _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
                 throw;
             }
+
+            _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
         }
 
         return null;
@@ -2182,15 +2211,14 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
                 {
                     return releaser;
                 }
-
-                _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-                return null;
             }
             catch (OperationCanceledException)
             {
                 _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
                 throw;
             }
+
+            _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
         }
 
         return null;

@@ -7,7 +7,7 @@
     <PackageProjectUrl>https://github.com/MarkCiliaVincenti/AsyncKeyedLock</PackageProjectUrl>
     <Copyright>MIT</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Version>9.0.0-alpha.8</Version>
+    <Version>9.0.0-alpha.9</Version>
     <Nullable>Enable</Nullable>
     <PackageIcon>logo.png</PackageIcon>
     <PackageReleaseNotes>Upgrading from 8.x
@@ -19,6 +19,7 @@
 Fixes and improvements
 
 - AsyncKeyedLocker now checks for cancellation before looking up a key and while retrying a lookup during concurrent insertion or removal.
+- AsyncKeyedLocker no longer runs timeout cleanup twice if a key comparer throws OperationCanceledException during cleanup.
 - Invalid timeouts no longer leave entries in the keyed lock dictionary.
 - Permit counts now stay accurate when pooled releasers are reused for different keys.
 - Fixed a race during release or cancellation that could cause LockOrNull and LockOrNullAsync to return null for an unrelated, unlocked key.
@@ -29,8 +30,8 @@ Fixes and improvements
     <PackageTags>async,lock,key,keyed,semaphore,striped,dictionary,concurrentdictionary,pooling,duplicate,synchronization</PackageTags>
     <RepositoryType>git</RepositoryType>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
-    <AssemblyVersion>8.9.9.8</AssemblyVersion>
-    <FileVersion>8.9.9.8</FileVersion>
+    <AssemblyVersion>8.9.9.9</AssemblyVersion>
+    <FileVersion>8.9.9.9</FileVersion>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
