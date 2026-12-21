@@ -7,24 +7,27 @@
     <PackageProjectUrl>https://github.com/MarkCiliaVincenti/AsyncKeyedLock</PackageProjectUrl>
     <Copyright>MIT</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Version>9.0.0-alpha.5</Version>
+    <Version>9.0.0</Version>
     <Nullable>Enable</Nullable>
     <PackageIcon>logo.png</PackageIcon>
-    <PackageReleaseNotes>Specialize keyed lock acquisition and insertion retries for pooled and non-pooled releasers. Select the key comparer at construction and retain atomic reference counting.
+    <PackageReleaseNotes>Changes when upgrading from 8.x
 
-Added a dedicated .NET 10 target.
-
-- Fixed a pooling race that could cause LockOrNull to return null for an unrelated, unlocked key during release or cancellation.
-- Fixed keyed counts when a pooled releaser is reused. GetRemainingCount now excludes queued waiters, and GetCurrentCount reports available permits without going negative.
 - All lockers now reject ConfigureAwaitOptions.SuppressThrowing and unknown flags before waiting. This prevents cancelled waits from appearing successful and invalid options from consuming permits.
-- Tightened timeout validation across all lockers. The only valid negative timeout is exactly -1 ms (infinite). Invalid timeouts no longer leave entries in the keyed dictionary.</PackageReleaseNotes>
+- The only valid negative timeout is exactly -1 ms (infinite). Invalid timeouts no longer leave entries in the keyed lock dictionary.
+- AsyncKeyedLocker.GetRemainingCount now reports permits in use, excluding queued waiters. GetCurrentCount reports available permits and no longer goes negative. Both methods return counts for the requested key even when pooled releasers are reused.
+
+Other fixes and improvements
+
+- Fixed a race during release or cancellation that could cause LockOrNull and LockOrNullAsync to return null for an unrelated, unlocked key.
+- Optimized keyed lock acquisition and release with atomic reference counting, separate paths for pooled and non-pooled locks, and faster ordinal string comparisons.
+- Added a dedicated .NET 10 target.</PackageReleaseNotes>
     <Description>An asynchronous .NET library that allows you to lock based on a key (keyed semaphores), limiting concurrent threads sharing the same key to a specified number, with optional pooling for reducing memory allocations.</Description>
     <Copyright>© 2026 Mark Cilia Vincenti</Copyright>
     <PackageTags>async,lock,key,keyed,semaphore,striped,dictionary,concurrentdictionary,pooling,duplicate,synchronization</PackageTags>
     <RepositoryType>git</RepositoryType>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
-    <AssemblyVersion>8.9.9.5</AssemblyVersion>
-    <FileVersion>8.9.9.5</FileVersion>
+    <AssemblyVersion>9.0.0.0</AssemblyVersion>
+    <FileVersion>9.0.0.0</FileVersion>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
