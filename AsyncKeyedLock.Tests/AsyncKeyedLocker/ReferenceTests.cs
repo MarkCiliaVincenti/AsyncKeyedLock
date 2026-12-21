@@ -233,11 +233,12 @@ public class ReferenceTests
         using var locker = new AsyncKeyedLocker<Guid>(new AsyncKeyedLockOptions(2, 1));
         var key = Guid.NewGuid();
         var first = locker.Lock(key);
+        long generation = locker._dictionary._pool!.Generation;
         first.Dispose();
         using var next = locker.Lock(Guid.Empty);
         var current = locker.Index[Guid.Empty];
         Assert.Same(first, current);
-        Assert.False(current.TryIncrement(key));
+        Assert.False(current.TryIncrement(generation));
         Assert.Equal(1, current.ReferenceCount);
         using var second = locker.LockOrNull(Guid.Empty, 0);
         Assert.Same(current, second);
@@ -250,8 +251,57 @@ public class ReferenceTests
         var key = new ThrowingKey();
         using var holder = locker.Lock(key);
         var current = locker.Index[key];
-        Assert.Throws<InvalidOperationException>(() => current.TryIncrement(new ThrowingKey()));
+        Assert.Throws<InvalidOperationException>(() => locker.LockOrNull(new ThrowingKey(), 0));
         Assert.Equal(1, current.ReferenceCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RecycledLookupNeverTakesUnrelatedFreePermit(bool loseInsertionRace)
+    {
+        var comparer = new LookupComparer();
+        using var locker = new AsyncKeyedLocker<string>(new AsyncKeyedLockOptions(2, 1), comparer);
+        IDisposable? original = null;
+        IDisposable? other = null;
+
+        void Recycle()
+        {
+            original!.Dispose();
+            other = locker.Lock("Y");
+        }
+
+        if (loseInsertionRace)
+        {
+            // Force a retry, then recycle the winning entry inside the retry's lookup.
+            comparer.OnHash = () => comparer.OnHash = () =>
+            {
+                original = locker.Lock("X");
+                comparer.OnHash = () => comparer.OnEquals = Recycle;
+            };
+        }
+        else
+        {
+            original = locker.Lock("X");
+            comparer.OnEquals = Recycle;
+        }
+
+        try
+        {
+            using var result = locker.LockOrNull("x", 0);
+            Assert.NotNull(other);
+            Assert.Same(original, other);
+            Assert.NotNull(result);
+            Assert.NotSame(other, result);
+            Assert.Same(result, locker.Index["X"]);
+            Assert.Equal(1, locker.Index["Y"].ReferenceCount);
+        }
+        finally
+        {
+            other?.Dispose();
+        }
+
+        Assert.Empty(locker.Index);
     }
 
     private sealed class ThrowingKey : IEquatable<ThrowingKey>

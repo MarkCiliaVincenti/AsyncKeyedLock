@@ -7,10 +7,10 @@
     <PackageProjectUrl>https://github.com/MarkCiliaVincenti/AsyncKeyedLock</PackageProjectUrl>
     <Copyright>MIT</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Version>9.0.0-alpha.5</Version>
+    <Version>9.0.0-alpha.6</Version>
     <Nullable>Enable</Nullable>
     <PackageIcon>logo.png</PackageIcon>
-    <PackageReleaseNotes>Specialize keyed lock acquisition and insertion retries for pooled and non-pooled releasers. Select the key comparer at construction and retain atomic reference counting.
+    <PackageReleaseNotes>Specialize keyed lock acquisition and insertion retries for pooled and non-pooled releasers. Use pool generations to reject stale lookups without a second key comparison or a larger dictionary entry.
 
 Added a dedicated .NET 10 target.
 
@@ -23,8 +23,8 @@ Added a dedicated .NET 10 target.
     <PackageTags>async,lock,key,keyed,semaphore,striped,dictionary,concurrentdictionary,pooling,duplicate,synchronization</PackageTags>
     <RepositoryType>git</RepositoryType>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
-    <AssemblyVersion>8.9.9.5</AssemblyVersion>
-    <FileVersion>8.9.9.5</FileVersion>
+    <AssemblyVersion>8.9.9.6</AssemblyVersion>
+    <FileVersion>8.9.9.6</FileVersion>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

@@ -16,6 +16,7 @@ internal sealed class AsyncKeyedLockPool<TKey> : IDisposable
     private readonly AsyncKeyedLockReleaser<TKey>?[] _objects;
     private readonly AsyncKeyedLockDictionary<TKey> _dictionary;
     private int _count;
+    private long _generation;
 
     public AsyncKeyedLockPool(AsyncKeyedLockDictionary<TKey> asyncKeyedLockDictionary, int capacity, int initialFill = -1)
     {
@@ -29,9 +30,11 @@ internal sealed class AsyncKeyedLockPool<TKey> : IDisposable
         }
     }
 
+    internal long Generation => Volatile.Read(ref _generation);
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private AsyncKeyedLockReleaser<TKey> CreateReleaser(TKey key) =>
-        new(key, new SemaphoreSlim(_dictionary.MaxCount, _dictionary.MaxCount), _dictionary, initialReferenceCount: 0);
+        new(key, new PooledSemaphoreSlim(_dictionary.MaxCount), _dictionary, initialReferenceCount: 0);
 
     public void Dispose()
     {
@@ -82,8 +85,14 @@ internal sealed class AsyncKeyedLockPool<TKey> : IDisposable
 #else
         Monitor.Enter(_objects);
 #endif
-        if (_count < _objects.Length)
+        // A releaser can change keys only after passing through this lock.
+        // Stamp it after removal and publish the counter before the next rent.
+        // At saturation, stop accepting returns so a generation never wraps.
+        if (_count < _objects.Length && _generation != long.MaxValue)
         {
+            long next = _generation + 1;
+            ((PooledSemaphoreSlim)item.SemaphoreSlim).Generation = next;
+            Volatile.Write(ref _generation, next);
             _objects[_count++] = item;
         }
 #if NET9_0_OR_GREATER

@@ -2089,23 +2089,10 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     /// <returns><see langword="true"/> if the key is in use; otherwise, false.</returns>
     public bool IsInUse(TKey key)
     {
-        if (!_dictionary.TryGetValue(key, out var releaser))
-        {
-            return false;
-        }
-
-        if (!_dictionary.PoolingEnabled)
-        {
-            return releaser.ReferenceCount != 0;
-        }
-
-        if (!releaser.TryIncrement(key))
-        {
-            return false;
-        }
-
-        _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-        return true;
+        var pool = _dictionary._pool;
+        long generation = pool?.Generation ?? 0;
+        return _dictionary.TryGetValue(key, out var releaser) &&
+            releaser.ReferenceCount != 0 && (pool is null || releaser.Generation <= generation);
     }
 
     /// <summary>
@@ -2132,24 +2119,16 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     /// <returns>A snapshot of the number of permits available.</returns>
     public int GetCurrentCount(TKey key)
     {
+        var pool = _dictionary._pool;
+        long generation = pool?.Generation ?? 0;
         if (!_dictionary.TryGetValue(key, out var releaser))
         {
             return MaxCount;
         }
 
-        if (!_dictionary.PoolingEnabled)
-        {
-            return releaser.SemaphoreSlim.CurrentCount;
-        }
-
-        if (!releaser.TryIncrement(key))
-        {
-            return MaxCount;
-        }
-
+        // Validate after sampling so we cannot report another key's permits.
         int count = releaser.SemaphoreSlim.CurrentCount;
-        _dictionary.ReleaseWithoutSemaphoreRelease(releaser);
-        return count;
+        return pool is null || releaser.Generation <= generation ? count : MaxCount;
     }
 
     /// <summary>

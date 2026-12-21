@@ -2,7 +2,6 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
-using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading;
 
@@ -50,6 +49,8 @@ public sealed class AsyncKeyedLockReleaser<TKey> : IDisposable
     /// </summary>
     public SemaphoreSlim SemaphoreSlim => _semaphoreSlim;
 
+    internal long Generation => ((PooledSemaphoreSlim)_semaphoreSlim).Generation;
+
     // A rented object stays at zero until it wins insertion. A stale lookup
     // must never be able to acquire a candidate that might lose that race.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -82,52 +83,22 @@ public sealed class AsyncKeyedLockReleaser<TKey> : IDisposable
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal bool TryIncrement(TKey key)
+    internal bool TryIncrement(long generation)
     {
         if (!TryAddReference())
         {
             return false;
         }
 
-        // Pin the binding before reading its key. It may have been recycled
-        // between the dictionary lookup and the successful increment.
-        return (!typeof(TKey).IsValueType && ReferenceEquals(_key, key)) || ComparePinnedKey(key);
-    }
-
-    private bool ComparePinnedKey(TKey key)
-    {
-        if (!_dictionary.CanCompareDirectly)
+        // Pin first. If this particular object was recycled during the lookup,
+        // its stamp must exceed the generation sampled before the lookup.
+        if (Generation <= generation)
         {
-            return CompleteIncrement(key);
+            return true;
         }
 
-        // Only ordinal strings and built-in value types reach this path.
-        bool matches = typeof(TKey).IsValueType
-            ? EqualityComparer<TKey>.Default.Equals(_key, key)
-            : string.Equals((string)(object)_key, (string)(object)key, StringComparison.Ordinal);
-        if (!matches)
-        {
-            _dictionary.ReleaseWithoutSemaphoreRelease(this);
-        }
-
-        return matches;
-    }
-
-    private bool CompleteIncrement(TKey key)
-    {
-        bool keysEqual = false;
-        try
-        {
-            keysEqual = _dictionary.KeysEqual(_key, key);
-            return keysEqual;
-        }
-        finally
-        {
-            if (!keysEqual)
-            {
-                _dictionary.ReleaseWithoutSemaphoreRelease(this);
-            }
-        }
+        _dictionary.ReleaseWithoutSemaphoreRelease(this);
+        return false;
     }
 
     /// <summary>

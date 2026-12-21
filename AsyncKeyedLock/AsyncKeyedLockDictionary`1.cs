@@ -15,7 +15,6 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
 #pragma warning disable SA1401 // Fields should be private
     internal readonly AsyncKeyedLockPool<TKey>? _pool;
 #pragma warning restore SA1401 // Fields should be private
-    private readonly IEqualityComparer<TKey> _keyComparer;
 
     public AsyncKeyedLockDictionary(AsyncKeyedLockOptions options)
     {
@@ -24,8 +23,6 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
             throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
         }
 
-        _keyComparer = EqualityComparer<TKey>.Default;
-        CanCompareDirectly = IsKnownComparer(_keyComparer);
         MaxCount = options.MaxCount;
         if (options.PoolSize <= 0)
         {
@@ -42,8 +39,6 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
             throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
         }
 
-        _keyComparer = comparer ?? EqualityComparer<TKey>.Default;
-        CanCompareDirectly = IsKnownComparer(_keyComparer);
         MaxCount = options.MaxCount;
         if (options.PoolSize <= 0)
         {
@@ -60,8 +55,6 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
             throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
         }
 
-        _keyComparer = EqualityComparer<TKey>.Default;
-        CanCompareDirectly = IsKnownComparer(_keyComparer);
         MaxCount = options.MaxCount;
         if (options.PoolSize <= 0)
         {
@@ -78,8 +71,6 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
             throw new ArgumentOutOfRangeException(nameof(options), options.MaxCount, $"{nameof(options.MaxCount)} should be greater than or equal to 1.");
         }
 
-        _keyComparer = comparer ?? EqualityComparer<TKey>.Default;
-        CanCompareDirectly = IsKnownComparer(_keyComparer);
         MaxCount = options.MaxCount;
         if (options.PoolSize <= 0)
         {
@@ -92,35 +83,19 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
     public int MaxCount { get; private set; }
     public bool PoolingEnabled => _pool is not null;
 
-    internal bool CanCompareDirectly { get; }
-
-    private static bool IsKnownComparer(IEqualityComparer<TKey> comparer)
-    {
-        if (typeof(TKey) == typeof(string))
-        {
-            return ReferenceEquals(comparer, EqualityComparer<TKey>.Default) ||
-                ReferenceEquals(comparer, StringComparer.Ordinal);
-        }
-
-        // Even a default comparer can invoke user code for other types.
-        return (typeof(TKey).IsPrimitive || typeof(TKey).IsEnum || typeof(TKey) == typeof(Guid)) &&
-            ReferenceEquals(comparer, EqualityComparer<TKey>.Default);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal bool KeysEqual(TKey x, TKey y) => _keyComparer.Equals(x, y);
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public AsyncKeyedLockReleaser<TKey> GetOrAdd(TKey key)
     {
         if (PoolingEnabled)
         {
-            if (TryGetValue(key, out var existing) && existing.TryIncrement(key))
+            // Sample before lookup, including any calls to the user's comparer.
+            long generation = _pool!.Generation;
+            if (TryGetValue(key, out var existing) && existing.TryIncrement(generation))
             {
                 return existing;
             }
 
-            var candidate = _pool!.GetObject(key);
+            var candidate = _pool.GetObject(key);
             if (TryAdd(key, candidate))
             {
                 candidate.Activate();
@@ -144,6 +119,7 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
         SpinWait spinner = default;
         while (true)
         {
+            long generation = _pool!.Generation;
             var entry = GetOrAdd(key, candidate);
             if (ReferenceEquals(entry, candidate))
             {
@@ -151,9 +127,9 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
                 return candidate;
             }
 
-            if (entry.TryIncrement(key))
+            if (entry.TryIncrement(generation))
             {
-                _pool!.PutObject(candidate);
+                _pool.PutObject(candidate);
                 return entry;
             }
 
