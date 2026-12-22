@@ -35,9 +35,11 @@ internal static class LockAsyncHelper
             return new ValueTask<T>(releaser);
         }
 
-        return AwaitWaitAsync(wait, releaser, continueOnCapturedContext);
+        return new ValueTask<T>(
+            AwaitWaitAsync(wait, releaser, continueOnCapturedContext));
 
-        static async ValueTask<T> AwaitWaitAsync(Task wait, T releaser, bool continueOnCapturedContext)
+        static async Task<T> AwaitWaitAsync(
+            Task wait, T releaser, bool continueOnCapturedContext)
         {
             await wait.ConfigureAwait(continueOnCapturedContext);
             return releaser;
