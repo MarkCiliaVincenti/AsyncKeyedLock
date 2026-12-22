@@ -10,25 +10,7 @@
     <Version>9.0.1-alpha.1</Version>
     <Nullable>Enable</Nullable>
     <PackageIcon>logo.png</PackageIcon>
-    <PackageReleaseNotes>9.0.1
-
-- Optimized uncontended LockAsync calls in StripedAsyncKeyedLocker, AsyncKeyedLocker and AsyncNonKeyedLocker.
-
-Upgrading from 8.x
-
-- All lockers now reject ConfigureAwaitOptions.SuppressThrowing and unknown flags before waiting. This prevents cancelled waits from appearing successful and invalid options from consuming permits.
-- All lockers now reject negative timeouts other than exactly -1 ms, including negative fractions of a millisecond. Use Timeout.Infinite or Timeout.InfiniteTimeSpan to wait indefinitely.
-- AsyncKeyedLocker reports permit usage per key. IsInUse indicates whether any permits are held, GetRemainingCount counts permits in use, and GetCurrentCount counts available permits. Queued waiters no longer inflate usage or cause negative availability.
-
-Fixes and improvements
-
-- AsyncKeyedLocker now checks for cancellation before looking up a key and while retrying a lookup during concurrent insertion or removal.
-- AsyncKeyedLocker no longer runs timeout cleanup twice if a key comparer throws OperationCanceledException during cleanup.
-- Invalid timeouts no longer leave entries in the keyed lock dictionary.
-- Permit counts now stay accurate when pooled releasers are reused for different keys.
-- Fixed a race during release or cancellation that could cause LockOrNull and LockOrNullAsync to return null for an unrelated, unlocked key.
-- Optimized keyed lock acquisition and release with atomic reference counting, separate paths for pooled and non-pooled locks, and faster ordinal string comparisons.
-- Added a dedicated .NET 10 target.</PackageReleaseNotes>
+    <PackageReleaseNotes>Optimized uncontended LockAsync calls in StripedAsyncKeyedLocker, AsyncKeyedLocker and AsyncNonKeyedLocker.</PackageReleaseNotes>
     <Description>An asynchronous .NET library that allows you to lock based on a key (keyed semaphores), limiting concurrent threads sharing the same key to a specified number, with optional pooling for reducing memory allocations.</Description>
     <Copyright>© 2026 Mark Cilia Vincenti</Copyright>
     <PackageTags>async,lock,key,keyed,semaphore,striped,dictionary,concurrentdictionary,pooling,duplicate,synchronization</PackageTags>
