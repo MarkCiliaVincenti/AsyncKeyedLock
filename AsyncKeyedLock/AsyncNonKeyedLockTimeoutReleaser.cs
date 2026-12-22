@@ -25,8 +25,12 @@ public readonly struct AsyncNonKeyedLockTimeoutReleaser : IDisposable
     }
 
     /// <summary>
-    /// Gets a value indicating whether true if the timeout was reached, false if not.
+    /// Gets a value indicating whether the semaphore was successfully entered.
     /// </summary>
+    /// <value>
+    /// <see langword="true"/> if the semaphore was successfully entered;
+    /// otherwise, <see langword="false"/>.
+    /// </value>
     public readonly bool EnteredSemaphore => _enteredSemaphore;
 
     /// <summary>

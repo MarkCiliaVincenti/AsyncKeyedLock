@@ -24,8 +24,12 @@ public sealed class StripedAsyncKeyedLockTimeoutReleaser : IDisposable
     }
 
     /// <summary>
-    /// Gets a value indicating whether true if the timeout was reached, false if not.
+    /// Gets a value indicating whether the semaphore was successfully entered.
     /// </summary>
+    /// <value>
+    /// <see langword="true"/> if the semaphore was successfully entered;
+    /// otherwise, <see langword="false"/>.
+    /// </value>
     public bool EnteredSemaphore { get; internal set; }
 
     /// <summary>

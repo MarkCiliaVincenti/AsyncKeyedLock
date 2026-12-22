@@ -25,8 +25,12 @@ public sealed class AsyncKeyedLockTimeoutReleaser<TKey>(bool enteredSemaphore, A
     private readonly AsyncKeyedLockReleaser<TKey> _releaser = releaser;
 
     /// <summary>
-    /// Gets a value indicating whether true if the timeout was reached, false if not.
+    /// Gets a value indicating whether the semaphore was successfully entered.
     /// </summary>
+    /// <value>
+    /// <see langword="true"/> if the semaphore was successfully entered;
+    /// otherwise, <see langword="false"/>.
+    /// </value>
     public bool EnteredSemaphore => enteredSemaphore;
 
     /// <summary>

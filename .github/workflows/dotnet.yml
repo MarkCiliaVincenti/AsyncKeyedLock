@@ -8,7 +8,28 @@ on:
 
 jobs:
     build:
+        name: Test (${{ matrix.framework }})
         runs-on: windows-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    -   framework: net481
+                    -   framework: netcoreapp3.1
+                        sdk: 3.1.x
+                    -   framework: net5.0
+                        sdk: 5.0.x
+                    -   framework: net6.0
+                        sdk: 6.0.x
+                    -   framework: net7.0
+                        sdk: 7.0.x
+                    -   framework: net8.0
+                        sdk: 8.0.x
+                    -   framework: net9.0
+                        sdk: 9.0.x
+                    -   framework: net10.0
+                        sdk: 10.0.x
+                    -   framework: net11.0
 
         steps:
             -   uses: actions/checkout@v7
@@ -16,51 +37,72 @@ jobs:
             -   name: Setup .NET
                 uses: actions/setup-dotnet@v6
                 with:
-                    dotnet-version: |
-                        3.1.x
-                        5.0.x
-                        6.0.x
-                        7.0.x
-                        8.0.x
-                        9.0.x
-                        11.0.101
+                    global-json-file: global.json
+                    dotnet-version: ${{ matrix.sdk }}
 
             -   name: Restore dependencies
                 run: dotnet restore
 
             -   name: Build
-                run: dotnet build --no-restore --configuration Release
+                run: dotnet build AsyncKeyedLock.Tests/AsyncKeyedLock.Tests.csproj --framework ${{ matrix.framework }} --configuration Release --no-restore
 
             -   name: Test
                 shell: pwsh
                 run: |
-                    $testExitCode = 0
-                    $frameworksWithoutStressTests = 'netcoreapp3.1', 'net5.0', 'net6.0', 'net7.0'
-                    foreach ($framework in 'net481', 'netcoreapp3.1', 'net5.0', 'net6.0', 'net7.0', 'net8.0', 'net9.0', 'net11.0') {
-                        if ($framework -eq 'net481') {
-                            $collector = 'Code Coverage'
-                            $settings = 'framework.runsettings'
-                        } else {
-                            $collector = 'XPlat Code Coverage'
-                            $settings = 'coverlet.runsettings'
-                        }
+                    $framework = '${{ matrix.framework }}'
+                    if ($framework -eq 'net481') {
+                        $collector = 'Code Coverage'
+                        $settings = 'framework.runsettings'
+                    } else {
+                        $collector = 'XPlat Code Coverage'
+                        $settings = 'coverlet.runsettings'
+                    }
 
-                        $testFilter = @()
-                        if ($framework -in $frameworksWithoutStressTests) {
-                            $testFilter = @('--filter', 'FullyQualifiedName!~.StressTests.StressTest')
-                        }
+                    $testFilter = @()
+                    if ($framework -in 'netcoreapp3.1', 'net5.0', 'net6.0', 'net7.0') {
+                        $testFilter = @('--filter', 'FullyQualifiedName!~.StressTests.StressTest')
+                    }
 
-                        dotnet test AsyncKeyedLock.Tests/AsyncKeyedLock.Tests.csproj --framework $framework --configuration Release --no-build `
-                            --logger 'console;verbosity=normal' --collect $collector --settings $settings @testFilter `
-                            --results-directory "TestResults/$framework" -- xUnit.StopOnFail=false
-                        if ($LASTEXITCODE -ne 0) {
-                            $testExitCode = $LASTEXITCODE
+                    dotnet test AsyncKeyedLock.Tests/AsyncKeyedLock.Tests.csproj --framework $framework --configuration Release --no-build `
+                        --logger 'console;verbosity=normal' --collect $collector --settings $settings @testFilter `
+                        --results-directory TestResults -- xUnit.StopOnFail=false
+
+            -   name: Save coverage report
+                if: ${{ !cancelled() }}
+                uses: actions/upload-artifact@v7
+                with:
+                    name: coverage-${{ matrix.framework }}
+                    path: TestResults/**/*.cobertura.xml
+                    if-no-files-found: error
+                    retention-days: 7
+
+    coverage:
+        needs: build
+        if: ${{ !cancelled() }}
+        runs-on: windows-latest
+
+        steps:
+            -   uses: actions/checkout@v7
+
+            -   name: Collect coverage reports
+                uses: actions/download-artifact@v8
+                with:
+                    pattern: coverage-*
+                    path: TestResults
+
+            -   name: Verify coverage for every target framework
+                shell: pwsh
+                run: |
+                    [xml]$project = Get-Content AsyncKeyedLock.Tests/AsyncKeyedLock.Tests.csproj -Raw
+                    $frameworks = $project.Project.PropertyGroup.TargetFrameworks -split ';'
+                    foreach ($framework in $frameworks) {
+                        $reports = Get-ChildItem "TestResults/coverage-$framework" -Recurse -Filter '*.cobertura.xml' -File -ErrorAction SilentlyContinue
+                        if (!$reports) {
+                            throw "Missing coverage for $framework"
                         }
                     }
-                    exit $testExitCode
 
             -   name: Code Coverage
-                if: ${{ !cancelled() && hashFiles('TestResults/**/*.cobertura.xml') != '' }}
                 uses: codecov/codecov-action@v7
                 with:
                     token: ${{ secrets.CODECOV_TOKEN }}

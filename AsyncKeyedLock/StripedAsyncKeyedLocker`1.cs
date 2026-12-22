@@ -92,6 +92,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     [Obsolete("Use LockOrNull method instead as it is more performant.")]
     public IDisposable Lock(TKey key, int millisecondsTimeout, out bool entered)
     {
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         if (millisecondsTimeout == Timeout.Infinite)
         {
@@ -119,6 +120,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     [Obsolete("Use LockOrNull method instead as it is more performant.")]
     public IDisposable Lock(TKey key, TimeSpan timeout, out bool entered)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         if (timeout.TotalMilliseconds == Timeout.Infinite)
         {
@@ -147,6 +149,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     [Obsolete("Use LockOrNull method instead as it is more performant.")]
     public IDisposable Lock(TKey key, int millisecondsTimeout, CancellationToken cancellationToken, out bool entered)
     {
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         try
         {
@@ -183,6 +186,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     [Obsolete("Use LockOrNull method instead as it is more performant.")]
     public IDisposable Lock(TKey key, TimeSpan timeout, CancellationToken cancellationToken, out bool entered)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         try
         {
@@ -216,6 +220,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public IDisposable? LockOrNull(TKey key, int millisecondsTimeout)
     {
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         if (releaser.SemaphoreSlim.Wait(millisecondsTimeout))
         {
@@ -233,6 +238,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public IDisposable? LockOrNull(TKey key, TimeSpan timeout)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         if (releaser.SemaphoreSlim.Wait(timeout))
         {
@@ -251,6 +257,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public IDisposable? LockOrNull(TKey key, int millisecondsTimeout, CancellationToken cancellationToken)
     {
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         if (releaser.SemaphoreSlim.Wait(millisecondsTimeout, cancellationToken))
         {
@@ -269,6 +276,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public IDisposable? LockOrNull(TKey key, TimeSpan timeout, CancellationToken cancellationToken)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         if (releaser.SemaphoreSlim.Wait(timeout, cancellationToken))
         {
@@ -290,6 +298,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <returns>False if timed out, true if it successfully entered.</returns>
     public bool TryLock(TKey key, Action action, int millisecondsTimeout)
     {
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         if (!releaser.SemaphoreSlim.Wait(millisecondsTimeout))
         {
@@ -320,6 +329,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <returns>False if timed out, true if it successfully entered.</returns>
     public bool TryLock(TKey key, Action action, TimeSpan timeout)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         if (!releaser.SemaphoreSlim.Wait(timeout))
         {
@@ -351,6 +361,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <returns>False if timed out, true if it successfully entered.</returns>
     public bool TryLock(TKey key, Action action, int millisecondsTimeout, CancellationToken cancellationToken)
     {
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         if (!releaser.SemaphoreSlim.Wait(millisecondsTimeout, cancellationToken))
         {
@@ -382,6 +393,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <returns>False if timed out, true if it successfully entered.</returns>
     public bool TryLock(TKey key, Action action, TimeSpan timeout, CancellationToken cancellationToken)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         if (!releaser.SemaphoreSlim.Wait(timeout, cancellationToken))
         {
@@ -416,6 +428,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <returns>False if timed out, true if it successfully entered.</returns>
     public async ValueTask<bool> TryLockAsync(TKey key, Action action, int millisecondsTimeout, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         if (!await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout).ConfigureAwait(continueOnCapturedContext))
         {
@@ -447,6 +460,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <returns>False if timed out, true if it successfully entered.</returns>
     public async ValueTask<bool> TryLockAsync(TKey key, Func<Task> task, int millisecondsTimeout, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         if (!await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout).ConfigureAwait(continueOnCapturedContext))
         {
@@ -478,6 +492,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <returns>False if timed out, true if it successfully entered.</returns>
     public async ValueTask<bool> TryLockAsync(TKey key, Action action, TimeSpan timeout, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         if (!await releaser.SemaphoreSlim.WaitAsync(timeout).ConfigureAwait(continueOnCapturedContext))
         {
@@ -509,6 +524,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <returns>False if timed out, true if it successfully entered.</returns>
     public async ValueTask<bool> TryLockAsync(TKey key, Func<Task> task, TimeSpan timeout, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         if (!await releaser.SemaphoreSlim.WaitAsync(timeout).ConfigureAwait(continueOnCapturedContext))
         {
@@ -541,6 +557,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <returns>False if timed out, true if it successfully entered.</returns>
     public async ValueTask<bool> TryLockAsync(TKey key, Action action, int millisecondsTimeout, CancellationToken cancellationToken, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         if (!await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(continueOnCapturedContext))
         {
@@ -573,6 +590,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <returns>False if timed out, true if it successfully entered.</returns>
     public async ValueTask<bool> TryLockAsync(TKey key, Func<Task> task, int millisecondsTimeout, CancellationToken cancellationToken, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         if (!await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(continueOnCapturedContext))
         {
@@ -605,6 +623,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <returns>False if timed out, true if it successfully entered.</returns>
     public async ValueTask<bool> TryLockAsync(TKey key, Action action, TimeSpan timeout, CancellationToken cancellationToken, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         if (!await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(continueOnCapturedContext))
         {
@@ -637,6 +656,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <returns>False if timed out, true if it successfully entered.</returns>
     public async ValueTask<bool> TryLockAsync(TKey key, Func<Task> task, TimeSpan timeout, CancellationToken cancellationToken, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         if (!await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(continueOnCapturedContext))
         {
@@ -668,10 +688,12 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <param name="key">The key to lock on.</param>
     /// <param name="action">The synchronous action.</param>
     /// <param name="millisecondsTimeout">The number of milliseconds to wait, <see cref="Timeout.Infinite"/> (-1) to wait indefinitely, or zero to test the state of the wait handle and return immediately.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>False if timed out, true if it successfully entered.</returns>
     public async ValueTask<bool> TryLockAsync(TKey key, Action action, int millisecondsTimeout, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         if (!await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout).ConfigureAwait(configureAwaitOptions))
         {
@@ -699,10 +721,12 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <param name="key">The key to lock on.</param>
     /// <param name="task">The asynchronous task.</param>
     /// <param name="millisecondsTimeout">The number of milliseconds to wait, <see cref="Timeout.Infinite"/> (-1) to wait indefinitely, or zero to test the state of the wait handle and return immediately.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>False if timed out, true if it successfully entered.</returns>
     public async ValueTask<bool> TryLockAsync(TKey key, Func<Task> task, int millisecondsTimeout, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         if (!await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout).ConfigureAwait(configureAwaitOptions))
         {
@@ -730,10 +754,12 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <param name="key">The key to lock on.</param>
     /// <param name="action">The synchronous action.</param>
     /// <param name="timeout">A <see cref="TimeSpan"/> that represents the number of milliseconds to wait, a <see cref="TimeSpan"/> that represents -1 milliseconds to wait indefinitely, or a <see cref="TimeSpan"/> that represents 0 milliseconds to test the wait handle and return immediately.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>False if timed out, true if it successfully entered.</returns>
     public async ValueTask<bool> TryLockAsync(TKey key, Action action, TimeSpan timeout, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         if (!await releaser.SemaphoreSlim.WaitAsync(timeout).ConfigureAwait(configureAwaitOptions))
         {
@@ -761,10 +787,12 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <param name="key">The key to lock on.</param>
     /// <param name="task">The asynchronous task.</param>
     /// <param name="timeout">A <see cref="TimeSpan"/> that represents the number of milliseconds to wait, a <see cref="TimeSpan"/> that represents -1 milliseconds to wait indefinitely, or a <see cref="TimeSpan"/> that represents 0 milliseconds to test the wait handle and return immediately.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>False if timed out, true if it successfully entered.</returns>
     public async ValueTask<bool> TryLockAsync(TKey key, Func<Task> task, TimeSpan timeout, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         if (!await releaser.SemaphoreSlim.WaitAsync(timeout).ConfigureAwait(configureAwaitOptions))
         {
@@ -793,10 +821,12 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <param name="action">The synchronous action.</param>
     /// <param name="millisecondsTimeout">The number of milliseconds to wait, <see cref="Timeout.Infinite"/> (-1) to wait indefinitely, or zero to test the state of the wait handle and return immediately.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>False if timed out, true if it successfully entered.</returns>
     public async ValueTask<bool> TryLockAsync(TKey key, Action action, int millisecondsTimeout, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         if (!await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
         {
@@ -825,10 +855,12 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <param name="task">The asynchronous task.</param>
     /// <param name="millisecondsTimeout">The number of milliseconds to wait, <see cref="Timeout.Infinite"/> (-1) to wait indefinitely, or zero to test the state of the wait handle and return immediately.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>False if timed out, true if it successfully entered.</returns>
     public async ValueTask<bool> TryLockAsync(TKey key, Func<Task> task, int millisecondsTimeout, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         if (!await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
         {
@@ -857,10 +889,12 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <param name="action">The synchronous action.</param>
     /// <param name="timeout">A <see cref="TimeSpan"/> that represents the number of milliseconds to wait, a <see cref="TimeSpan"/> that represents -1 milliseconds to wait indefinitely, or a <see cref="TimeSpan"/> that represents 0 milliseconds to test the wait handle and return immediately.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>False if timed out, true if it successfully entered.</returns>
     public async ValueTask<bool> TryLockAsync(TKey key, Action action, TimeSpan timeout, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         if (!await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
         {
@@ -889,10 +923,12 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <param name="task">The asynchronous task.</param>
     /// <param name="timeout">A <see cref="TimeSpan"/> that represents the number of milliseconds to wait, a <see cref="TimeSpan"/> that represents -1 milliseconds to wait indefinitely, or a <see cref="TimeSpan"/> that represents 0 milliseconds to test the wait handle and return immediately.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>False if timed out, true if it successfully entered.</returns>
     public async ValueTask<bool> TryLockAsync(TKey key, Func<Task> task, TimeSpan timeout, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         if (!await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
         {
@@ -956,6 +992,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     [Obsolete("Use LockOrNullAsync method instead as it is more performant.")]
     public async ValueTask<StripedAsyncKeyedLockTimeoutReleaser> LockAsync(TKey key, int millisecondsTimeout, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         return new StripedAsyncKeyedLockTimeoutReleaser(await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout).ConfigureAwait(continueOnCapturedContext), releaser);
     }
@@ -970,6 +1007,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     [Obsolete("Use LockOrNullAsync method instead as it is more performant.")]
     public async ValueTask<StripedAsyncKeyedLockTimeoutReleaser> LockAsync(TKey key, TimeSpan timeout, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         return new StripedAsyncKeyedLockTimeoutReleaser(await releaser.SemaphoreSlim.WaitAsync(timeout).ConfigureAwait(continueOnCapturedContext), releaser);
     }
@@ -985,6 +1023,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     [Obsolete("Use LockOrNullAsync method instead as it is more performant.")]
     public async ValueTask<StripedAsyncKeyedLockTimeoutReleaser> LockAsync(TKey key, int millisecondsTimeout, CancellationToken cancellationToken, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         return new StripedAsyncKeyedLockTimeoutReleaser(await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(continueOnCapturedContext), releaser);
     }
@@ -1000,6 +1039,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     [Obsolete("Use LockOrNullAsync method instead as it is more performant.")]
     public async ValueTask<StripedAsyncKeyedLockTimeoutReleaser> LockAsync(TKey key, TimeSpan timeout, CancellationToken cancellationToken, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         return new StripedAsyncKeyedLockTimeoutReleaser(await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(continueOnCapturedContext), releaser);
     }
@@ -1013,6 +1053,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<StripedAsyncKeyedLockReleaser?> LockOrNullAsync(TKey key, int millisecondsTimeout, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         if (await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout).ConfigureAwait(continueOnCapturedContext))
         {
@@ -1031,6 +1072,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<StripedAsyncKeyedLockReleaser?> LockOrNullAsync(TKey key, TimeSpan timeout, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         if (await releaser.SemaphoreSlim.WaitAsync(timeout).ConfigureAwait(continueOnCapturedContext))
         {
@@ -1050,6 +1092,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<StripedAsyncKeyedLockReleaser?> LockOrNullAsync(TKey key, int millisecondsTimeout, CancellationToken cancellationToken, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         if (await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(continueOnCapturedContext))
         {
@@ -1069,6 +1112,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<StripedAsyncKeyedLockReleaser?> LockOrNullAsync(TKey key, TimeSpan timeout, CancellationToken cancellationToken, bool continueOnCapturedContext = false)
     {
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         if (await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(continueOnCapturedContext))
         {
@@ -1086,10 +1130,11 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// Asynchronously lock based on a key.
     /// </summary>
     /// <param name="key">The key to lock on.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value.</returns>
     public async ValueTask<StripedAsyncKeyedLockReleaser> LockAsync(TKey key, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         var releaser = Get(key);
         await releaser.SemaphoreSlim.WaitAsync().ConfigureAwait(configureAwaitOptions);
         return releaser;
@@ -1100,10 +1145,11 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// </summary>
     /// <param name="key">The key to lock on.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value.</returns>
     public async ValueTask<StripedAsyncKeyedLockReleaser> LockAsync(TKey key, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         var releaser = Get(key);
         await releaser.SemaphoreSlim.WaitAsync(cancellationToken).ConfigureAwait(configureAwaitOptions);
         return releaser;
@@ -1114,11 +1160,13 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// </summary>
     /// <param name="key">The key to lock on.</param>
     /// <param name="millisecondsTimeout">The number of milliseconds to wait, <see cref="Timeout.Infinite"/> (-1) to wait indefinitely, or zero to test the state of the wait handle and return immediately.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value of type <see cref="StripedAsyncKeyedLockTimeoutReleaser"/>.</returns>
     [Obsolete("Use LockOrNullAsync method instead as it is more performant.")]
     public async ValueTask<StripedAsyncKeyedLockTimeoutReleaser> LockAsync(TKey key, int millisecondsTimeout, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         return new StripedAsyncKeyedLockTimeoutReleaser(await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout).ConfigureAwait(configureAwaitOptions), releaser);
     }
@@ -1128,11 +1176,13 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// </summary>
     /// <param name="key">The key to lock on.</param>
     /// <param name="timeout">A <see cref="TimeSpan"/> that represents the number of milliseconds to wait, a <see cref="TimeSpan"/> that represents -1 milliseconds to wait indefinitely, or a <see cref="TimeSpan"/> that represents 0 milliseconds to test the wait handle and return immediately.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value of type <see cref="StripedAsyncKeyedLockTimeoutReleaser"/>.</returns>
     [Obsolete("Use LockOrNullAsync method instead as it is more performant.")]
     public async ValueTask<StripedAsyncKeyedLockTimeoutReleaser> LockAsync(TKey key, TimeSpan timeout, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         return new StripedAsyncKeyedLockTimeoutReleaser(await releaser.SemaphoreSlim.WaitAsync(timeout).ConfigureAwait(configureAwaitOptions), releaser);
     }
@@ -1143,11 +1193,13 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <param name="key">The key to lock on.</param>
     /// <param name="millisecondsTimeout">The number of milliseconds to wait, <see cref="Timeout.Infinite"/> (-1) to wait indefinitely, or zero to test the state of the wait handle and return immediately.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value of type <see cref="StripedAsyncKeyedLockTimeoutReleaser"/>.</returns>
     [Obsolete("Use LockOrNullAsync method instead as it is more performant.")]
     public async ValueTask<StripedAsyncKeyedLockTimeoutReleaser> LockAsync(TKey key, int millisecondsTimeout, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         return new StripedAsyncKeyedLockTimeoutReleaser(await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(configureAwaitOptions), releaser);
     }
@@ -1158,11 +1210,13 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <param name="key">The key to lock on.</param>
     /// <param name="timeout">A <see cref="TimeSpan"/> that represents the number of milliseconds to wait, a <see cref="TimeSpan"/> that represents -1 milliseconds to wait indefinitely, or a <see cref="TimeSpan"/> that represents 0 milliseconds to test the wait handle and return immediately.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value of type <see cref="StripedAsyncKeyedLockTimeoutReleaser"/>.</returns>
     [Obsolete("Use LockOrNullAsync method instead as it is more performant.")]
     public async ValueTask<StripedAsyncKeyedLockTimeoutReleaser> LockAsync(TKey key, TimeSpan timeout, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         return new StripedAsyncKeyedLockTimeoutReleaser(await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(configureAwaitOptions), releaser);
     }
@@ -1172,10 +1226,12 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// </summary>
     /// <param name="key">The key to lock on.</param>
     /// <param name="millisecondsTimeout">The number of milliseconds to wait, <see cref="Timeout.Infinite"/> (-1) to wait indefinitely, or zero to test the state of the wait handle and return immediately.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<StripedAsyncKeyedLockReleaser?> LockOrNullAsync(TKey key, int millisecondsTimeout, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         if (await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout).ConfigureAwait(configureAwaitOptions))
         {
@@ -1190,10 +1246,12 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// </summary>
     /// <param name="key">The key to lock on.</param>
     /// <param name="timeout">A <see cref="TimeSpan"/> that represents the number of milliseconds to wait, a <see cref="TimeSpan"/> that represents -1 milliseconds to wait indefinitely, or a <see cref="TimeSpan"/> that represents 0 milliseconds to test the wait handle and return immediately.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<StripedAsyncKeyedLockReleaser?> LockOrNullAsync(TKey key, TimeSpan timeout, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         if (await releaser.SemaphoreSlim.WaitAsync(timeout).ConfigureAwait(configureAwaitOptions))
         {
@@ -1209,10 +1267,12 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <param name="key">The key to lock on.</param>
     /// <param name="millisecondsTimeout">The number of milliseconds to wait, <see cref="Timeout.Infinite"/> (-1) to wait indefinitely, or zero to test the state of the wait handle and return immediately.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<StripedAsyncKeyedLockReleaser?> LockOrNullAsync(TKey key, int millisecondsTimeout, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.Validate(millisecondsTimeout);
         var releaser = Get(key);
         if (await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
         {
@@ -1228,10 +1288,12 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <param name="key">The key to lock on.</param>
     /// <param name="timeout">A <see cref="TimeSpan"/> that represents the number of milliseconds to wait, a <see cref="TimeSpan"/> that represents -1 milliseconds to wait indefinitely, or a <see cref="TimeSpan"/> that represents 0 milliseconds to test the wait handle and return immediately.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<StripedAsyncKeyedLockReleaser?> LockOrNullAsync(TKey key, TimeSpan timeout, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
+        TimeoutValidation.ValidateNegativeTimeout(timeout);
         var releaser = Get(key);
         if (await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
         {
@@ -1470,10 +1532,11 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// </summary>
     /// <param name="key">The key to lock on.</param>
     /// <param name="getLock">Condition for getting lock if true, otherwise enters without locking.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<IDisposable?> ConditionalLockAsync(TKey key, bool getLock, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         if (getLock)
         {
             var releaser = Get(key);
@@ -1490,10 +1553,11 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <param name="key">The key to lock on.</param>
     /// <param name="getLock">Condition for getting lock if true, otherwise enters without locking.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<IDisposable?> ConditionalLockAsync(TKey key, bool getLock, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         if (getLock)
         {
             var releaser = Get(key);
@@ -1510,12 +1574,14 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <param name="key">The key to lock on.</param>
     /// <param name="getLock">Condition for getting lock if true, otherwise enters without locking.</param>
     /// <param name="millisecondsTimeout">The number of milliseconds to wait, <see cref="Timeout.Infinite"/> (-1) to wait indefinitely, or zero to test the state of the wait handle and return immediately.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<IDisposable?> ConditionalLockAsync(TKey key, bool getLock, int millisecondsTimeout, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         if (getLock)
         {
+            TimeoutValidation.Validate(millisecondsTimeout);
             var releaser = Get(key);
             if (await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout).ConfigureAwait(configureAwaitOptions))
             {
@@ -1534,12 +1600,14 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <param name="key">The key to lock on.</param>
     /// <param name="getLock">Condition for getting lock if true, otherwise enters without locking.</param>
     /// <param name="timeout">A <see cref="TimeSpan"/> that represents the number of milliseconds to wait, a <see cref="TimeSpan"/> that represents -1 milliseconds to wait indefinitely, or a <see cref="TimeSpan"/> that represents 0 milliseconds to test the wait handle and return immediately.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<IDisposable?> ConditionalLockAsync(TKey key, bool getLock, TimeSpan timeout, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         if (getLock)
         {
+            TimeoutValidation.ValidateNegativeTimeout(timeout);
             var releaser = Get(key);
             if (await releaser.SemaphoreSlim.WaitAsync(timeout).ConfigureAwait(configureAwaitOptions))
             {
@@ -1559,12 +1627,14 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <param name="getLock">Condition for getting lock if true, otherwise enters without locking.</param>
     /// <param name="millisecondsTimeout">The number of milliseconds to wait, <see cref="Timeout.Infinite"/> (-1) to wait indefinitely, or zero to test the state of the wait handle and return immediately.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<IDisposable?> ConditionalLockAsync(TKey key, bool getLock, int millisecondsTimeout, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         if (getLock)
         {
+            TimeoutValidation.Validate(millisecondsTimeout);
             var releaser = Get(key);
             if (await releaser.SemaphoreSlim.WaitAsync(millisecondsTimeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
             {
@@ -1584,12 +1654,14 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <param name="getLock">Condition for getting lock if true, otherwise enters without locking.</param>
     /// <param name="timeout">A <see cref="TimeSpan"/> that represents the number of milliseconds to wait, a <see cref="TimeSpan"/> that represents -1 milliseconds to wait indefinitely, or a <see cref="TimeSpan"/> that represents 0 milliseconds to test the wait handle and return immediately.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
-    /// <param name="configureAwaitOptions">Options used to configure how awaits on this task are performed.</param>
+    /// <param name="configureAwaitOptions">Await options. Only <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/> and <see cref="ConfigureAwaitOptions.ForceYielding"/> may be set.</param>
     /// <returns>A disposable value if entered, otherwise null.</returns>
     public async ValueTask<IDisposable?> ConditionalLockAsync(TKey key, bool getLock, TimeSpan timeout, CancellationToken cancellationToken, ConfigureAwaitOptions configureAwaitOptions)
     {
+        ConfigureAwaitOptionsHelper.Validate(configureAwaitOptions);
         if (getLock)
         {
+            TimeoutValidation.ValidateNegativeTimeout(timeout);
             var releaser = Get(key);
             if (await releaser.SemaphoreSlim.WaitAsync(timeout, cancellationToken).ConfigureAwait(configureAwaitOptions))
             {
