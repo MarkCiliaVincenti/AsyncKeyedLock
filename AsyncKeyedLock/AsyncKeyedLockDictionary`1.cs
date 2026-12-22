@@ -192,46 +192,38 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
             return null;
         }
 
-        if (TryGetValue(key, out var existing) &&
-            (PoolingEnabled ? existing.TryIncrement(key) : existing.TryAddReference()))
+        return _pool is { } pool
+            ? GetOrAddCancellablePooled(key, pool, cancellationToken)
+            : GetOrAddCancellableUnpooled(key, cancellationToken);
+    }
+
+    private AsyncKeyedLockReleaser<TKey>? GetOrAddCancellablePooled(TKey key, AsyncKeyedLockPool<TKey> pool, CancellationToken cancellationToken)
+    {
+        if (TryGetValue(key, out var existing) && existing.TryIncrement(key))
         {
             return existing;
         }
 
-        var candidate = _pool?.GetObject(key) ??
-            new AsyncKeyedLockReleaser<TKey>(key, new SemaphoreSlim(MaxCount, MaxCount), this, initialReferenceCount: 1);
+        var candidate = pool.GetObject(key);
         if (TryAdd(key, candidate))
         {
-            if (PoolingEnabled)
-            {
-                candidate.Activate();
-            }
-
+            candidate.Activate();
             return candidate;
         }
 
-        return AddOrJoinCancellable(key, candidate, cancellationToken);
-    }
-
-    private AsyncKeyedLockReleaser<TKey>? AddOrJoinCancellable(TKey key, AsyncKeyedLockReleaser<TKey> candidate, CancellationToken cancellationToken)
-    {
         SpinWait spinner = default;
         while (!cancellationToken.IsCancellationRequested)
         {
             var entry = GetOrAdd(key, candidate);
             if (ReferenceEquals(entry, candidate))
             {
-                if (PoolingEnabled)
-                {
-                    candidate.Activate();
-                }
-
+                candidate.Activate();
                 return candidate;
             }
 
-            if (PoolingEnabled ? entry.TryIncrement(key) : entry.TryAddReference())
+            if (entry.TryIncrement(key))
             {
-                _pool?.PutObject(candidate);
+                pool.PutObject(candidate);
                 return entry;
             }
 
@@ -242,7 +234,38 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
         }
 
         // Only an unpublished candidate can be returned directly to the pool.
-        _pool?.PutObject(candidate);
+        pool.PutObject(candidate);
+        return null;
+    }
+
+    private AsyncKeyedLockReleaser<TKey>? GetOrAddCancellableUnpooled(TKey key, CancellationToken cancellationToken)
+    {
+        if (TryGetValue(key, out var existing) && existing.TryAddReference())
+        {
+            return existing;
+        }
+
+        var candidate = new AsyncKeyedLockReleaser<TKey>(key, new SemaphoreSlim(MaxCount, MaxCount), this, initialReferenceCount: 1);
+        if (TryAdd(key, candidate))
+        {
+            return candidate;
+        }
+
+        SpinWait spinner = default;
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            var entry = GetOrAdd(key, candidate);
+            if (ReferenceEquals(entry, candidate) || entry.TryAddReference())
+            {
+                return entry;
+            }
+
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                spinner.SpinOnce();
+            }
+        }
+
         return null;
     }
 

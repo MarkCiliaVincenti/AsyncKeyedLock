@@ -7,7 +7,7 @@
     <PackageProjectUrl>https://github.com/MarkCiliaVincenti/AsyncKeyedLock</PackageProjectUrl>
     <Copyright>MIT</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Version>9.0.0-alpha.9</Version>
+    <Version>9.0.0</Version>
     <Nullable>Enable</Nullable>
     <PackageIcon>logo.png</PackageIcon>
     <PackageReleaseNotes>Upgrading from 8.x
