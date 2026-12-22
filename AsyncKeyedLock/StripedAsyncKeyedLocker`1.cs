@@ -25,6 +25,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     private readonly int _maxCount;
     private readonly StripedAsyncKeyedLockReleaser[] _releasers;
     private readonly IEqualityComparer<TKey> _comparer;
+    private readonly bool _canCompareDirectly;
     private readonly int _numberOfStripes;
     private static readonly EmptyDisposable _emptyDisposable = new();
     private int _disposed;
@@ -40,6 +41,7 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
         _maxCount = maxCount;
         _numberOfStripes = HashHelpers.GetPrime(numberOfStripes);
         _comparer = comparer ?? EqualityComparer<TKey>.Default;
+        _canCompareDirectly = AsyncKeyedLockDictionary<TKey>.IsKnownComparer(_comparer);
         _releasers = new StripedAsyncKeyedLockReleaser[_numberOfStripes];
         for (int i = 0; i < _numberOfStripes; ++i)
         {
@@ -961,11 +963,17 @@ public sealed class StripedAsyncKeyedLocker<TKey> : IDisposable
     /// <param name="key">The key to lock on.</param>
     /// <param name="continueOnCapturedContext">true to attempt to marshal the continuation back to the original context captured; otherwise, false. Defaults to false.</param>
     /// <returns>A disposable value.</returns>
-    public async ValueTask<StripedAsyncKeyedLockReleaser> LockAsync(TKey key, bool continueOnCapturedContext = false)
+    public ValueTask<StripedAsyncKeyedLockReleaser> LockAsync(TKey key, bool continueOnCapturedContext = false)
     {
+        // Isolate user-defined hashing and preserve the comparer's null-key behaviour on await.
+        if (!_canCompareDirectly || key is null)
+        {
+            return LockAsync(key!, CancellationToken.None, continueOnCapturedContext);
+        }
+
         var releaser = Get(key);
-        await releaser.SemaphoreSlim.WaitAsync().ConfigureAwait(continueOnCapturedContext);
-        return releaser;
+        var wait = LockAsyncHelper.StartWait(releaser.SemaphoreSlim);
+        return LockAsyncHelper.Complete(wait, releaser, continueOnCapturedContext);
     }
 
     /// <summary>

@@ -7,10 +7,14 @@
     <PackageProjectUrl>https://github.com/MarkCiliaVincenti/AsyncKeyedLock</PackageProjectUrl>
     <Copyright>MIT</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Version>9.0.0</Version>
+    <Version>9.0.1-alpha.1</Version>
     <Nullable>Enable</Nullable>
     <PackageIcon>logo.png</PackageIcon>
-    <PackageReleaseNotes>Upgrading from 8.x
+    <PackageReleaseNotes>9.0.1
+
+- Optimized uncontended LockAsync calls in StripedAsyncKeyedLocker, AsyncKeyedLocker and AsyncNonKeyedLocker.
+
+Upgrading from 8.x
 
 - All lockers now reject ConfigureAwaitOptions.SuppressThrowing and unknown flags before waiting. This prevents cancelled waits from appearing successful and invalid options from consuming permits.
 - All lockers now reject negative timeouts other than exactly -1 ms, including negative fractions of a millisecond. Use Timeout.Infinite or Timeout.InfiniteTimeSpan to wait indefinitely.
@@ -30,8 +34,8 @@ Fixes and improvements
     <PackageTags>async,lock,key,keyed,semaphore,striped,dictionary,concurrentdictionary,pooling,duplicate,synchronization</PackageTags>
     <RepositoryType>git</RepositoryType>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
-    <AssemblyVersion>8.9.9.9</AssemblyVersion>
-    <FileVersion>8.9.9.9</FileVersion>
+    <AssemblyVersion>9.0.0.1</AssemblyVersion>
+    <FileVersion>9.0.0.1</FileVersion>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

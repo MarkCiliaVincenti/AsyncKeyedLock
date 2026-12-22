@@ -225,10 +225,10 @@ public sealed class AsyncNonKeyedLocker(int maxCount = 1) : IDisposable
     /// </summary>
     /// <param name="continueOnCapturedContext">true to attempt to marshal the continuation back to the original context captured; otherwise, false. Defaults to false.</param>
     /// <returns>A disposable value of type <see cref="AsyncNonKeyedLockReleaser"/>.</returns>
-    public async ValueTask<AsyncNonKeyedLockReleaser> LockAsync(bool continueOnCapturedContext = false)
+    public ValueTask<AsyncNonKeyedLockReleaser> LockAsync(bool continueOnCapturedContext = false)
     {
-        await _semaphoreSlim.WaitAsync().ConfigureAwait(continueOnCapturedContext);
-        return new AsyncNonKeyedLockReleaser(this);
+        var wait = LockAsyncHelper.StartWait(_semaphoreSlim);
+        return LockAsyncHelper.Complete(wait, new AsyncNonKeyedLockReleaser(this), continueOnCapturedContext);
     }
 
     /// <summary>
