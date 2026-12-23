@@ -1329,11 +1329,23 @@ public sealed class AsyncKeyedLocker<TKey> : IDisposable
     /// <param name="key">The key to lock on.</param>
     /// <param name="continueOnCapturedContext">true to attempt to marshal the continuation back to the original context captured; otherwise, false. Defaults to false.</param>
     /// <returns>A disposable value.</returns>
-    public async ValueTask<IDisposable> LockAsync(TKey key, bool continueOnCapturedContext = false)
+    public ValueTask<IDisposable> LockAsync(TKey key, bool continueOnCapturedContext = false)
     {
-        var releaser = GetOrAdd(key);
-        await releaser.SemaphoreSlim.WaitAsync().ConfigureAwait(continueOnCapturedContext);
-        return releaser;
+        // Keep user-defined comparisons inside an async method to isolate changes to the caller's execution context.
+        if (!_dictionary.CanCompareDirectly)
+        {
+            return LockAsync(key, CancellationToken.None, continueOnCapturedContext);
+        }
+
+        try
+        {
+            var releaser = GetOrAdd(key);
+            return LockAsyncHelper.Complete<IDisposable>(releaser.SemaphoreSlim.WaitAsync(), releaser, continueOnCapturedContext);
+        }
+        catch (Exception exception)
+        {
+            return LockAsyncHelper.FromException<IDisposable>(exception);
+        }
     }
 
     /// <summary>

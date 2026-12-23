@@ -94,7 +94,7 @@ internal sealed class AsyncKeyedLockDictionary<TKey> : ConcurrentDictionary<TKey
 
     internal bool CanCompareDirectly { get; }
 
-    private static bool IsKnownComparer(IEqualityComparer<TKey> comparer)
+    internal static bool IsKnownComparer(IEqualityComparer<TKey> comparer)
     {
         if (typeof(TKey) == typeof(string))
         {
