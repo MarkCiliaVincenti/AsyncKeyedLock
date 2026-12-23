@@ -7,17 +7,17 @@
     <PackageProjectUrl>https://github.com/MarkCiliaVincenti/AsyncKeyedLock</PackageProjectUrl>
     <Copyright>MIT</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Version>9.0.1-alpha.3</Version>
+    <Version>9.0.1</Version>
     <Nullable>Enable</Nullable>
     <PackageIcon>logo.png</PackageIcon>
-    <PackageReleaseNotes>Optimized uncontended LockAsync calls in StripedAsyncKeyedLocker and AsyncKeyedLocker.</PackageReleaseNotes>
+    <PackageReleaseNotes>Optimized LockAsync(key) and LockAsync(key, continueOnCapturedContext) in AsyncKeyedLocker and StripedAsyncKeyedLocker. When the lock is immediately available, these calls can now skip the async state machine for common key types such as string, int and Guid.</PackageReleaseNotes>
     <Description>An asynchronous .NET library that allows you to lock based on a key (keyed semaphores), limiting concurrent threads sharing the same key to a specified number, with optional pooling for reducing memory allocations.</Description>
     <Copyright>© 2026 Mark Cilia Vincenti</Copyright>
     <PackageTags>async,lock,key,keyed,semaphore,striped,dictionary,concurrentdictionary,pooling,duplicate,synchronization</PackageTags>
     <RepositoryType>git</RepositoryType>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
-    <AssemblyVersion>9.0.0.3</AssemblyVersion>
-    <FileVersion>9.0.0.3</FileVersion>
+    <AssemblyVersion>9.0.1.0</AssemblyVersion>
+    <FileVersion>9.0.1.0</FileVersion>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
